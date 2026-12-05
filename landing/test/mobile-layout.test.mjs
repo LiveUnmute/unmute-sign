@@ -56,7 +56,7 @@ ok("portrait art direction is served on mobile", () => {
     .filter(([, path]) => path.includes("feature-"));
   assert.equal(sources.length, 2, "one <source> per <picture> card");
   for (const [, path] of sources) {
-    assert.ok(readFileSync(path).length > 1000, `${path} looks empty`);
+    assert.ok(readFileSync(path.replace(/^https:\/\/raw\.githubusercontent\.com\/.*?\/landing\//, "")).length > 1000, `${path} looks empty`);
   }
 });
 
@@ -64,7 +64,7 @@ ok("hero and footer use the portrait crop on mobile", () => {
   for (const cls of ["hero-media", "footer-media"]) {
     const block = html.slice(html.indexOf(`class="${cls}"`));
     const near = block.slice(0, 300);
-    assert.match(near, /srcset="assets\/img\/hero-portrait\.jpg"/, `${cls} has no portrait source`);
+    assert.match(near, /srcset="[^"]*assets\/img\/hero-portrait\.jpg"/, `${cls} has no portrait source`);
   }
   assert.ok(readFileSync("assets/img/hero-portrait.jpg").length > 1000);
 });
@@ -77,13 +77,13 @@ ok("mobile cards run edge to edge", () => {
 });
 
 ok("desktop still gets the landscape image", () => {
-  const imgs = [...html.matchAll(/<img src="(assets\/img\/feature-[a-z-]+\.jpg)" class="card-img"/g)];
+  const imgs = [...html.matchAll(/<img src="([^"]*assets\/img\/feature-[a-z-]+\.jpg)" class="card-img"/g)];
   assert.equal(imgs.length, 3, "three card images");
   for (const [, path] of imgs) assert.ok(!path.includes("portrait"));
 });
 
 ok("Team Plan card uses the rendered product image", () => {
-  assert.match(html, /src="assets\/img\/feature-team-plan\.jpg"/);
+  assert.match(html, /src="[^"]*assets\/img\/feature-team-plan\.jpg"/);
 });
 
 console.log(`\n${pass} passed`);
