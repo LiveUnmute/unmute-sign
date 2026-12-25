@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unmute: signer</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Signer (patient or visitor)</h1>
+    <p class="notice" data-notice role="note"></p>
+    <p class="mode" data-mode></p>
+  </header>
+
+  <main>
+    <section>
+      <h2>1. Join the session</h2>
+      <div class="row">
+        <label for="code">Session code</label>
+        <input id="code" autocomplete="off" maxlength="16" class="code-input">
+        <button id="join">Join</button>
+      </div>
+      <p id="session-status" class="status" aria-live="polite"></p>
+    </section>
+
+    <section>
+      <h2>2. Sign your message</h2>
+      <label class="consent"><input type="checkbox" id="consent-record"> I agree to record a short clip of my signing for this message.</label>
+      <label class="consent"><input type="checkbox" id="consent-terms"> I have read the <a id="eula" target="_blank" rel="noopener">Sign-Speak end user licence</a> and <a id="privacy" target="_blank" rel="noopener">privacy policy</a>, and I agree to them.</label>
+      <div class="row">
+        <button id="record" disabled>Record 8 seconds</button>
+        <label class="file">or upload a clip <input type="file" id="file" accept="video/mp4,video/webm,video/quicktime" disabled></label>
+      </div>
+      <p id="status" class="status" aria-live="polite"></p>
+      <div id="result" class="result" hidden>
+        <p><strong>What we read:</strong> <span id="read-text"></span></p>
+        <p id="forward-note" class="status"></p>
+        <button id="send-staff" disabled>Send to staff</button>
+      </div>
+    </section>
+
+    <section class="wide">
+      <h2>Messages from staff</h2>
+      <ul id="messages" class="messages" aria-live="polite"></ul>
+    </section>
+  </main>
+
+  <script src="/patient.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "unmute-iris",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sign-Speak IRIS 5 hackathon build: ASL clip to English via the Sign-Speak v1 API.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "start:env": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test test/signspeak.test.mjs test/stores.test.mjs test/app.test.mjs",
+    "try": "node scripts/try-clip.mjs"
+  }
+}

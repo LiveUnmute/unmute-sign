@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unmute: reception communication</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Unmute: reception communication</h1>
+    <p class="notice" data-notice role="note"></p>
+    <p class="mode" data-mode></p>
+  </header>
+  <main class="single">
+    <section>
+      <h2>Two devices, one session</h2>
+      <ol>
+        <li>Staff opens <a href="/staff.html">Staff</a> and starts a session. A code appears.</li>
+        <li>The signer opens <a href="/patient.html">Patient</a> and types the code.</li>
+        <li>Each side sends messages. Staff replies come back as a signing video.</li>
+      </ol>
+    </section>
+  </main>
+  <script src="/common.js" type="module"></script>
+  <script type="module">
+    import { loadConfig } from "/common.js";
+    loadConfig();
+  </script>
+</body>
+</html>

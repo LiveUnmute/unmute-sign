@@ -1,0 +1,26 @@
+body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7fb; color: #111; line-height: 1.45; }
+header, main { max-width: 960px; margin: 0 auto; padding: 1rem; }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+main.single { grid-template-columns: 1fr; }
+section { background: #fff; border-radius: 10px; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+section.wide { grid-column: 1 / -1; }
+.notice { background: #fff4d6; border-left: 4px solid #d99a00; padding: .6rem .8rem; border-radius: 6px; }
+.mode { font-size: .9rem; color: #444; font-weight: 600; }
+.consent { display: block; margin: .5rem 0; }
+.row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
+button { font: inherit; padding: .6rem 1rem; border-radius: 8px; border: 1px solid #1f4fd8; background: #1f4fd8; color: #fff; cursor: pointer; }
+button:disabled { background: #b8c4e8; border-color: #b8c4e8; cursor: not-allowed; }
+.presets { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1rem; }
+.preset { background: #fff; color: #1f4fd8; text-align: left; }
+input.code-input { font: inherit; font-size: 1.2rem; letter-spacing: .15em; text-transform: uppercase; padding: .45rem .6rem; width: 11ch; }
+.code-display { font-size: 2rem; letter-spacing: .2em; font-family: ui-monospace, monospace; }
+textarea { width: 100%; box-sizing: border-box; font: inherit; margin: .4rem 0; }
+.status { color: #333; min-height: 1.2em; }
+.messages { list-style: none; padding: 0; margin: 0; max-height: 420px; overflow-y: auto; }
+.msg { padding: .6rem .8rem; border-radius: 8px; margin: .4rem 0; background: #eef2fb; }
+.msg.mine { background: #e5f5ea; }
+.who { font-size: .8rem; color: #555; font-weight: 600; }
+.msg-text { margin: .2rem 0; font-size: 1.05rem; }
+.msg-note { margin: .2rem 0; }
+video { width: 100%; max-width: 420px; margin-top: .4rem; border-radius: 8px; }
+@media (max-width: 720px) { main { grid-template-columns: 1fr; } }

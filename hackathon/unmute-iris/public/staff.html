@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unmute: staff</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Staff</h1>
+    <p class="notice" data-notice role="note"></p>
+    <p class="mode" data-mode></p>
+  </header>
+
+  <main>
+    <section>
+      <h2>1. Start a session</h2>
+      <button id="start">Start a session</button>
+      <p class="session-line">Code: <strong id="code" class="code-display">-</strong></p>
+      <p class="status">Give this code to the signer. The session ends after two hours without activity.</p>
+    </section>
+
+    <section>
+      <h2>2. Reply</h2>
+      <div id="presets" class="presets"></div>
+      <label for="reply">Or type a short reply (under 160 characters)</label>
+      <textarea id="reply" rows="3" maxlength="160"></textarea>
+      <button id="send-reply" disabled>Send reply</button>
+      <p id="reply-status" class="status" aria-live="polite"></p>
+    </section>
+
+    <section class="wide">
+      <h2>Conversation</h2>
+      <ul id="messages" class="messages" aria-live="polite"></ul>
+    </section>
+  </main>
+
+  <script src="/staff.js" type="module"></script>
+</body>
+</html>
