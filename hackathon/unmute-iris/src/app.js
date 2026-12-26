@@ -43,10 +43,16 @@ const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".svg": "image/svg+xml",
 };
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
-    "default-src 'self'; media-src 'self' blob: https:; img-src 'self' data:; frame-ancestors 'none'",
+    "default-src 'self'; " +
+    "style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net; " +
+    "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; " +
+    "media-src 'self' blob: https:; img-src 'self' data:; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",

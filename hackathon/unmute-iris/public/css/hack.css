@@ -1,0 +1,137 @@
+/* Layout and components for the reception tool, on top of the Unmute app stylesheet (app.css).
+   Keeps the same colours, type, pill buttons and hairline rules as app.liveunmute.com. */
+
+html, body { height: auto; }
+body { overflow: auto; background: var(--bone); color: var(--ink); font-family: var(--body); }
+
+.page { max-width: 860px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px) 56px; }
+
+.intro { padding-top: 8px; }
+.intro .hero-title { max-width: 26ch; }
+.intro p { color: var(--ink-70); font-size: 15px; line-height: 1.5; max-width: 52ch; margin: 12px 0 0; }
+
+.mode-line { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.mode-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--ink-45); flex: none; }
+.mode-dot.is-live { background: var(--blue); }
+.mode-line span:last-child { font-size: 13px; color: var(--ink-70); }
+
+.notice-band {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border-left: 2px solid var(--ink);
+  background: var(--paper);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-70);
+}
+
+.block {
+  border-top: 1px solid var(--rule);
+  padding: 22px 0 6px;
+  margin-top: 18px;
+}
+.block h2 { margin: 0; }
+.block .kicker { display: block; margin-bottom: 10px; }
+.block p.help { color: var(--ink-70); font-size: 14px; line-height: 1.5; margin: 8px 0 0; }
+
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0 0; }
+
+.field-label { display: block; font-size: 14px; font-weight: 600; margin-top: 14px; }
+
+input.code-input {
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 12px 14px;
+  width: 13ch;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+input.code-input:focus, textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 15px;
+  padding: 12px 14px;
+  margin-top: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  resize: vertical;
+}
+
+/* Buttons: the main app's blue pill (.cta) for primary, a quiet pill for secondary. */
+.cta { width: auto; min-width: 200px; padding: 0 22px; margin-top: 0; text-decoration: none; justify-content: center; font-size: 15px; font-weight: 600; font-family: var(--body); border: 0; cursor: pointer; }
+.cta:disabled { background: #B9C9E6; cursor: not-allowed; transform: none; }
+.quiet {
+  appearance: none;
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.quiet:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.consent { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; margin: 10px 0; }
+.consent input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--blue); flex: none; }
+.consent a { color: var(--blue-deep); }
+
+.status { color: var(--ink-70); font-size: 14px; line-height: 1.5; min-height: 1.2em; margin: 10px 0 0; }
+
+.result { margin-top: 14px; padding: 14px 16px; background: var(--paper); border-radius: 14px; border: 1px solid var(--rule-soft); }
+.result p { margin: 0 0 6px; font-size: 16px; }
+.result p.status { margin: 6px 0 10px; }
+
+.presets { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.preset {
+  appearance: none;
+  text-align: left;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.preset:hover { border-color: var(--blue); }
+.preset:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.code-display { font-family: var(--display); font-size: 30px; letter-spacing: 0.2em; color: var(--ink); }
+
+.messages { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 10px; max-height: 480px; overflow-y: auto; }
+.msg { max-width: 82%; padding: 12px 14px; border-radius: 16px; background: var(--paper); border: 1px solid var(--rule-soft); }
+.msg.mine { margin-left: auto; background: var(--blue-lo); border-color: transparent; }
+.msg .who { display: block; font-family: var(--display); font-size: 7.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-45); }
+.msg-text { margin: 6px 0 0; font-size: 16px; line-height: 1.4; }
+.msg-note { margin: 4px 0 0; font-size: 13px; }
+.msg video { width: 100%; max-width: 360px; margin-top: 8px; border-radius: 12px; background: #000; display: block; }
+
+.empty { color: var(--ink-45); font-size: 14px; margin: 6px 0 0; }
+
+.steps { list-style: none; padding: 0; margin: 10px 0 0; counter-reset: step; }
+.steps li { counter-increment: step; display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--rule-soft); font-size: 15px; line-height: 1.45; color: var(--ink-70); }
+.steps li::before { content: counter(step); font-family: var(--display); font-size: 11px; font-weight: 700; color: var(--blue); min-width: 1.4em; padding-top: 2px; }
+.steps li strong { color: var(--ink); font-weight: 600; }
+
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+
+@media (max-width: 640px) {
+  .msg { max-width: 94%; }
+  .cta { width: 100%; }
+}

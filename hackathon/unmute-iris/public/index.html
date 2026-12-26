@@ -2,26 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Unmute: reception communication</title>
-  <link rel="stylesheet" href="/style.css">
+  <meta name="description" content="Two-way sign-language communication for reception. The signer signs, staff reply, both are understood.">
+  <meta name="theme-color" content="#E3E1DC">
+  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/hack.css">
 </head>
 <body>
-  <header>
-    <h1>Unmute: reception communication</h1>
-    <p class="notice" data-notice role="note"></p>
-    <p class="mode" data-mode></p>
+  <header class="appbar">
+    <a href="/"><img class="wordmark" src="/assets/unmute-logo-trimmed.png" alt="Unmute"></a>
+    <div class="appbar-note"><b>Hackathon</b><span data-mode-short></span></div>
   </header>
-  <main class="single">
-    <section>
-      <h2>Two devices, one session</h2>
-      <ol>
-        <li>Staff opens <a href="/staff.html">Staff</a> and starts a session. A code appears.</li>
-        <li>The signer opens <a href="/patient.html">Patient</a> and types the code.</li>
-        <li>Each side sends messages. Staff replies come back as a signing video.</li>
+
+  <main class="page">
+    <section class="intro">
+      <div class="kicker">Reception · Communication access</div>
+      <h1 class="hero-title">The conversation, both ways.</h1>
+      <p>The signer signs. Staff reply. Both sides see the same words, and staff replies come back as a signing video.</p>
+      <div class="mode-line"><span class="mode-dot" data-mode-dot></span><span data-mode></span></div>
+      <p class="notice-band" data-notice></p>
+    </section>
+
+    <section class="block">
+      <span class="kicker">How it works</span>
+      <ol class="steps">
+        <li><span><strong>Staff</strong> open Staff and start a session. A code appears.</span></li>
+        <li><span><strong>Signer</strong> opens Patient and types the code.</span></li>
+        <li><span>Each side sends short messages. Staff replies come back as a signing video.</span></li>
       </ol>
     </section>
+
+    <section class="block actions">
+      <a class="cta" href="/patient.html">Signer</a>
+      <a class="quiet" href="/staff.html">Staff</a>
+    </section>
   </main>
+
   <script src="/common.js" type="module"></script>
   <script type="module">
     import { loadConfig } from "/common.js";

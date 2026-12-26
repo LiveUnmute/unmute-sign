@@ -2,36 +2,53 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Unmute: staff</title>
-  <link rel="stylesheet" href="/style.css">
+  <meta name="theme-color" content="#E3E1DC">
+  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/hack.css">
 </head>
 <body>
-  <header>
-    <h1>Staff</h1>
-    <p class="notice" data-notice role="note"></p>
-    <p class="mode" data-mode></p>
+  <header class="appbar">
+    <a href="/"><img class="wordmark" src="/assets/unmute-logo-trimmed.png" alt="Unmute"></a>
+    <div class="appbar-note"><b>Staff</b><span data-mode-short></span></div>
   </header>
 
-  <main>
-    <section>
-      <h2>1. Start a session</h2>
-      <button id="start">Start a session</button>
-      <p class="session-line">Code: <strong id="code" class="code-display">-</strong></p>
-      <p class="status">Give this code to the signer. The session ends after two hours without activity.</p>
+  <main class="page">
+    <section class="intro">
+      <div class="kicker">Staff · Reception</div>
+      <h1 class="hero-title">Start a session.</h1>
+      <div class="mode-line"><span class="mode-dot" data-mode-dot></span><span data-mode></span></div>
+      <p class="notice-band" data-notice></p>
     </section>
 
-    <section>
-      <h2>2. Reply</h2>
+    <section class="block">
+      <span class="kicker">1 · Start a session</span>
+      <div class="row">
+        <button id="start" class="cta">Start a session</button>
+        <span class="code-display" id="code" aria-label="Session code">-</span>
+      </div>
+      <p class="help">Give this code to the signer. The session ends after two hours without activity.</p>
+    </section>
+
+    <section class="block">
+      <span class="kicker">2 · Reply</span>
       <div id="presets" class="presets"></div>
-      <label for="reply">Or type a short reply (under 160 characters)</label>
+      <label class="field-label" for="reply">Or type a short reply (under 160 characters)</label>
       <textarea id="reply" rows="3" maxlength="160"></textarea>
-      <button id="send-reply" disabled>Send reply</button>
+      <div class="row">
+        <button id="send-reply" class="cta" disabled>Send reply</button>
+      </div>
       <p id="reply-status" class="status" aria-live="polite"></p>
     </section>
 
-    <section class="wide">
-      <h2>Conversation</h2>
+    <section class="block">
+      <span class="kicker">Conversation</span>
       <ul id="messages" class="messages" aria-live="polite"></ul>
     </section>
   </main>

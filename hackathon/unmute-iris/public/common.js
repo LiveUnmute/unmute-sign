@@ -24,10 +24,17 @@ export async function loadConfig() {
   document.querySelectorAll("[data-notice]").forEach((el) => {
     el.textContent = config.notice;
   });
+  const isLive = config.mode === "live";
   document.querySelectorAll("[data-mode]").forEach((el) => {
-    el.textContent = config.mode === "demo"
-      ? "DEMO MODE: sample output only. No video is sent to Sign-Speak."
-      : "LIVE MODE: clips are read by Sign-Speak IRIS 5 and deleted after reading.";
+    el.textContent = isLive
+      ? "Live: clips are read by Sign-Speak IRIS 5 and deleted after reading."
+      : "Demo: sample output only. No video is sent to Sign-Speak.";
+  });
+  document.querySelectorAll("[data-mode-short]").forEach((el) => {
+    el.textContent = isLive ? "Live" : "Demo";
+  });
+  document.querySelectorAll("[data-mode-dot]").forEach((el) => {
+    el.classList.toggle("is-live", isLive);
   });
   return config;
 }
