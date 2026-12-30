@@ -15,39 +15,45 @@
   <link rel="stylesheet" href="/css/hack.css">
 </head>
 <body>
-  <header class="appbar">
-    <a href="/"><img class="wordmark" src="/assets/unmute-logo-trimmed.png" alt="Unmute"></a>
-    <div class="appbar-note"><b>Hackathon</b><span data-mode-short></span></div>
-  </header>
+  <div class="screen screen--page">
 
-  <main class="page">
-    <section class="intro">
-      <div class="kicker">Reception · Communication access</div>
-      <h1 class="hero-title">The conversation, both ways.</h1>
-      <p>The signer signs. Staff reply. Both sides see the same words, and staff replies come back as a signing video.</p>
-      <div class="mode-line"><span class="mode-dot" data-mode-dot></span><span data-mode></span></div>
-      <p class="notice-band" data-notice></p>
-    </section>
+    <header class="appbar">
+      <a href="/"><img class="wordmark" src="/assets/unmute-logo-trimmed.png" alt="Unmute"></a>
+      <div class="appbar-note"><b>Reception</b><span data-mode-short></span></div>
+    </header>
 
-    <section class="block">
-      <span class="kicker">How it works</span>
-      <ol class="steps">
-        <li><span><strong>Staff</strong> open Staff and start a session. A code appears.</span></li>
-        <li><span><strong>Signer</strong> opens Patient and types the code.</span></li>
-        <li><span>Each side sends short messages. Staff replies come back as a signing video.</span></li>
-      </ol>
-    </section>
+    <main class="page">
+      <section class="intro">
+        <p class="kicker">Reception · Communication access</p>
+        <h1 class="hero-title page-title-lg">The conversation, both ways.</h1>
+        <p class="lede">The signer signs. Staff reply. Both sides see the same words, and staff replies come back as a signing video.</p>
+        <div class="mode-line"><span class="mode-dot" data-mode-dot></span><span data-mode></span></div>
+        <p class="notice-band" data-notice></p>
+      </section>
 
-    <section class="block actions">
-      <a class="cta" href="/patient.html">Signer</a>
-      <a class="quiet" href="/staff.html">Staff</a>
-    </section>
-  </main>
+      <section class="block">
+        <p class="kicker">How it works</p>
+        <ol class="steps">
+          <li><span><strong>Staff</strong> start a session. A code appears.</span></li>
+          <li><span><strong>Signer</strong> opens Sign and types the code.</span></li>
+          <li><span>Each side sends short messages. Staff replies come back as a signing video.</span></li>
+        </ol>
+      </section>
 
-  <script src="/common.js" type="module"></script>
+      <section class="block actions">
+        <a class="cta" href="/patient.html">Sign</a>
+        <a class="pill-quiet" href="/staff.html">Staff</a>
+      </section>
+    </main>
+
+    <div data-tabbar></div>
+    <div class="home-bar"><span></span></div>
+  </div>
+
   <script type="module">
-    import { loadConfig } from "/common.js";
+    import { loadConfig, mountTabbar } from "/common.js";
     loadConfig();
+    mountTabbar("home");
   </script>
 </body>
 </html>

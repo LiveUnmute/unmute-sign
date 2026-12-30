@@ -1,5 +1,6 @@
 // Shared browser code. Holds no API key. Uses only same-origin /api routes.
 // Message text is set with textContent, never innerHTML.
+import { ICONS } from "/icons.js";
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -19,6 +20,34 @@ export async function postJSON(url, body) {
   return { ok: res.ok, status: res.status, data };
 }
 
+// The bottom tab bar, as in the main app. Only the three screens that exist
+// in this build are listed; History and Settings are not built here.
+export function tabbarMarkup(active) {
+  const tabs = [
+    ["home", "home", "Home", "/"],
+    ["sign", "hand", "Sign", "/patient.html"],
+    ["staff", "speech", "Staff", "/staff.html"],
+  ];
+  return `
+  <nav class="tabbar" aria-label="Main">
+    ${tabs
+      .map(
+        ([key, icon, label, href]) => `
+      <a class="tab${key === active ? " is-active" : ""}" href="${href}"${key === active ? ' aria-current="page"' : ""}>
+        ${ICONS[icon]}
+        <span class="tab-label">${label}</span>
+      </a>`
+      )
+      .join("")}
+  </nav>`;
+}
+
+export function mountTabbar(active) {
+  document.querySelectorAll("[data-tabbar]").forEach((el) => {
+    el.innerHTML = tabbarMarkup(active);
+  });
+}
+
 export async function loadConfig() {
   const { data: config } = await getJSON("/api/config");
   document.querySelectorAll("[data-notice]").forEach((el) => {
@@ -30,10 +59,10 @@ export async function loadConfig() {
       ? "Live: clips are read by Sign-Speak IRIS 5 and deleted after reading."
       : "Demo: sample output only. No video is sent to Sign-Speak.";
   });
-  document.querySelectorAll("[data-mode-short]").forEach((el) => {
+  document.querySelectorAll("[data-mode-short], [data-chip]").forEach((el) => {
     el.textContent = isLive ? "Live" : "Demo";
   });
-  document.querySelectorAll("[data-mode-dot]").forEach((el) => {
+  document.querySelectorAll("[data-mode-dot], [data-chip]").forEach((el) => {
     el.classList.toggle("is-live", isLive);
   });
   return config;
@@ -48,6 +77,7 @@ const STATUS_TEXT = {
 };
 
 // Render a list of session messages. Existing items are updated in place, so videos are not reloaded.
+// Returns the newest sequence number seen from the other side, so callers can show a notice.
 export function renderMessages(list, seen, messages, me) {
   for (const m of messages) {
     let li = seen.get(m.seq);
@@ -61,7 +91,7 @@ export function renderMessages(list, seen, messages, me) {
       text.className = "msg-text";
       text.textContent = m.text;
       const note = document.createElement("p");
-      note.className = "msg-note status";
+      note.className = "msg-note";
       li.append(who, text, note);
       list.append(li);
       seen.set(m.seq, li);
@@ -71,6 +101,7 @@ export function renderMessages(list, seen, messages, me) {
     if (m.videoUrl && !hasVideo) {
       const video = document.createElement("video");
       video.controls = true;
+      video.playsInline = true;
       video.src = m.videoUrl;
       li.append(video);
       note.textContent = "";

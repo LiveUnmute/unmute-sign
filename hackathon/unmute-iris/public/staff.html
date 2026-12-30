@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Unmute: staff</title>
-  <meta name="theme-color" content="#E3E1DC">
+  <meta name="theme-color" content="#0C0C0C">
   <link rel="icon" href="/assets/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,45 +14,39 @@
   <link rel="stylesheet" href="/css/hack.css">
 </head>
 <body>
-  <header class="appbar">
-    <a href="/"><img class="wordmark" src="/assets/unmute-logo-trimmed.png" alt="Unmute"></a>
-    <div class="appbar-note"><b>Staff</b><span data-mode-short></span></div>
-  </header>
+  <div class="screen screen--media staff-screen">
 
-  <main class="page">
-    <section class="intro">
-      <div class="kicker">Staff · Reception</div>
-      <h1 class="hero-title">Start a session.</h1>
-      <div class="mode-line"><span class="mode-dot" data-mode-dot></span><span data-mode></span></div>
-      <p class="notice-band" data-notice></p>
-    </section>
-
-    <section class="block">
-      <span class="kicker">1 · Start a session</span>
-      <div class="row">
-        <button id="start" class="cta">Start a session</button>
-        <span class="code-display" id="code" aria-label="Session code">-</span>
+    <header class="staff-top">
+      <div class="staff-top-row">
+        <div>
+          <p class="sheet-kicker">Staff · <b>Reception</b></p>
+          <p class="staff-code" id="code" aria-label="Session code">No session</p>
+        </div>
+        <button id="start" class="btn-solid">Start a session</button>
       </div>
-      <p class="help">Give this code to the signer. The session ends after two hours without activity.</p>
+      <p class="staff-help" id="session-help">Start a session, then give the code to the signer. It ends after two hours without activity.</p>
+      <p class="staff-mode" data-mode></p>
+    </header>
+
+    <section class="staff-log" aria-label="Conversation">
+      <ul id="messages" class="msgs" aria-live="polite"></ul>
+      <p class="empty" id="messages-empty">Messages from the signer will appear here.</p>
     </section>
 
-    <section class="block">
-      <span class="kicker">2 · Reply</span>
+    <div class="sheet staff-sheet">
       <div id="presets" class="presets"></div>
-      <label class="field-label" for="reply">Or type a short reply (under 160 characters)</label>
-      <textarea id="reply" rows="3" maxlength="160"></textarea>
-      <div class="row">
-        <button id="send-reply" class="cta" disabled>Send reply</button>
+      <label class="staff-label" for="reply">Or type a short reply (under 160 characters)</label>
+      <textarea id="reply" rows="2" maxlength="160"></textarea>
+      <div class="staff-send-row">
+        <button id="send-reply" class="btn-solid" disabled>Send reply</button>
+        <p id="reply-status" class="caption-note" aria-live="polite"></p>
       </div>
-      <p id="reply-status" class="status" aria-live="polite"></p>
-    </section>
+    </div>
 
-    <section class="block">
-      <span class="kicker">Conversation</span>
-      <ul id="messages" class="messages" aria-live="polite"></ul>
-    </section>
-  </main>
+    <div data-tabbar></div>
+    <div class="home-bar is-on-dark"><span></span></div>
+  </div>
 
-  <script src="/staff.js" type="module"></script>
+  <script type="module" src="/staff.js"></script>
 </body>
 </html>

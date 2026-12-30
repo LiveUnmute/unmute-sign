@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Unmute: signer</title>
-  <meta name="theme-color" content="#E3E1DC">
+  <title>Unmute: sign</title>
+  <meta name="theme-color" content="#0C0C0C">
   <link rel="icon" href="/assets/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,50 +14,94 @@
   <link rel="stylesheet" href="/css/hack.css">
 </head>
 <body>
-  <header class="appbar">
-    <a href="/"><img class="wordmark" src="/assets/unmute-logo-trimmed.png" alt="Unmute"></a>
-    <div class="appbar-note"><b>Signer</b><span data-mode-short></span></div>
-  </header>
+  <div class="screen screen--media">
 
-  <main class="page">
-    <section class="intro">
-      <div class="kicker">Signer · Patient or visitor</div>
-      <h1 class="hero-title">Sign your message.</h1>
-      <div class="mode-line"><span class="mode-dot" data-mode-dot></span><span data-mode></span></div>
-      <p class="notice-band" data-notice></p>
-    </section>
-
-    <section class="block">
-      <span class="kicker">1 · Join the session</span>
-      <div class="row">
-        <input id="code" class="code-input" autocomplete="off" maxlength="16" aria-label="Session code">
-        <button id="join" class="quiet">Join</button>
+    <div class="stage" data-stage>
+      <div class="cam-standby" id="standby">
+        <span class="cam-standby-icon" id="standby-icon"></span>
+        <p class="cam-standby-title" id="standby-title">Join a session</p>
+        <p class="cam-standby-body" id="standby-body">Ask staff for a session code.</p>
       </div>
-      <p id="session-status" class="status" aria-live="polite"></p>
+      <video class="stage-media stage-media--cam" id="cam" autoplay muted playsinline hidden></video>
+    </div>
+
+    <div class="scrim" aria-hidden="true"></div>
+
+    <span class="demo-chip" data-chip title="Sign-Speak recognition">Demo</span>
+
+    <section class="messages-panel" id="messages-panel" hidden aria-label="Messages from staff">
+      <p class="sheet-kicker">From <b>staff</b></p>
+      <ul id="messages" class="msgs" aria-live="polite"></ul>
+      <p class="empty" id="messages-empty">No messages from staff yet.</p>
     </section>
 
-    <section class="block">
-      <span class="kicker">2 · Sign your message</span>
-      <label class="consent"><input type="checkbox" id="consent-record"> I agree to record a short clip of my signing for this message.</label>
-      <label class="consent"><input type="checkbox" id="consent-terms"> I have read the <a id="eula" target="_blank" rel="noopener">Sign-Speak end user licence</a> and <a id="privacy" target="_blank" rel="noopener">privacy policy</a>, and I agree to them.</label>
-      <div class="row">
-        <button id="record" class="cta" disabled>Record 8 seconds</button>
-        <label class="quiet" style="cursor:pointer">or upload a clip <input type="file" id="file" accept="video/mp4,video/webm,video/quicktime" disabled hidden></label>
+    <div class="sheet">
+      <div class="sheet-head">
+        <span class="sheet-kicker" id="kicker">Join a session</span>
       </div>
-      <p id="status" class="status" aria-live="polite"></p>
-      <div id="result" class="result" hidden>
-        <p><strong>What we read:</strong> <span id="read-text"></span></p>
-        <p id="forward-note" class="status"></p>
-        <button id="send-staff" class="cta" disabled>Send to staff</button>
+
+      <!-- 1. Join by code -->
+      <div id="join-block" class="join-block">
+        <p class="consent-body">Type the code that staff give you.</p>
+        <div class="join-row">
+          <input id="code" class="code-input" autocomplete="off" maxlength="16" aria-label="Session code">
+          <button id="join" class="btn-solid">Join</button>
+        </div>
+        <p id="session-status" class="caption-note" aria-live="polite"></p>
       </div>
-    </section>
 
-    <section class="block">
-      <span class="kicker">Messages from staff</span>
-      <ul id="messages" class="messages" aria-live="polite"></ul>
-    </section>
-  </main>
+      <!-- 2. Consent, before the lens opens -->
+      <div id="consent" class="consent" hidden>
+        <p class="consent-body">
+          The patient is filmed so an engine can attempt to read their signs.
+          That video is sent to <b>Sign-Speak</b> for recognition and deleted after it is read.
+          This app does not store it. By agreeing, the patient accepts the
+          <a id="eula" target="_blank" rel="noopener">Sign-Speak end user licence</a> and the
+          <a id="privacy" target="_blank" rel="noopener">privacy policy</a>.
+        </p>
+        <div class="consent-actions">
+          <button id="consent-no" class="btn-quiet">Not now</button>
+          <button id="consent-yes" class="btn-solid">Patient agrees</button>
+        </div>
+      </div>
 
-  <script src="/patient.js" type="module"></script>
+      <!-- 3. What we read, before anything is sent -->
+      <div id="confirm" class="confirm" hidden>
+        <p class="caption" id="read-text"></p>
+        <p class="confirm-meta">
+          <span class="conf-pill" id="read-pill">Read from signing</span>
+          <span id="forward-note"></span>
+        </p>
+        <div class="confirm-actions">
+          <button id="again" class="btn-quiet">No — sign again</button>
+          <button id="send-staff" class="btn-solid" disabled>Yes, send to staff</button>
+        </div>
+      </div>
+
+      <p class="caption" id="caption"></p>
+      <p class="caption-note" id="status" aria-live="polite"></p>
+
+      <div class="controls">
+        <div class="dir is-on" id="dir-sign">
+          <button id="record" class="dir-btn" aria-label="Patient signs" disabled></button>
+          <span class="dir-label" id="record-label">Sign</span>
+        </div>
+        <div class="dir" id="dir-speak">
+          <button id="show-messages" class="dir-btn" aria-label="Messages from staff" aria-pressed="false" disabled></button>
+          <span class="dir-label">Speak</span>
+        </div>
+      </div>
+
+      <label class="upload-link" id="upload-label">
+        or upload a clip
+        <input type="file" id="file" accept="video/mp4,video/webm,video/quicktime" hidden disabled>
+      </label>
+    </div>
+
+    <div data-tabbar></div>
+    <div class="home-bar is-on-dark"><span></span></div>
+  </div>
+
+  <script type="module" src="/patient.js"></script>
 </body>
 </html>
