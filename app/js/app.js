@@ -4,24 +4,17 @@
 //   index.html — the board (desktop) / the app itself (mobile)
 //   app.html   — the app, framed on desktop
 //
-// ── What is real and what is scripted ─────────────────────────────────────
-// REAL     the camera, the consent gate, the recording, and the clip itself.
-//          The patient in front of the lens is the patient you see. Also real:
-//          the microphone permission prompt, the audio stream and the level
-//          meter, and — where the browser exposes SpeechRecognition — the
-//          transcript of the clinician's speech.
-// SCRIPTED the reading of those signs. No recognition engine is configured in
-//          this build, so the transcript comes from media.js and is labelled
-//          Demo. The filming is real; the translation is not.
+// ── What is real ─────────────────────────────────────────────────────────
+// The camera, the consent gate, the recording and the clip itself. The reading
+// of those signs is Sign-Speak IRIS 5. Staff replies are signed by Sign-Speak.
+// If Sign-Speak is not connected, the screen says so. It never shows sample
+// content in its place.
 //
-// That split is deliberate and it is the whole reason the camera is not gated
-// on a vendor key. A hospital evaluating this needs to see the capture flow
-// working with a real person, not a stock photograph of somebody else.
-//
+// The patient is always told when the camera is on, and the lens stays shut
+// until they agree.
 // The UI says which half you are getting rather than leaving it ambiguous.
 
 import { renderHome, renderSign, renderHistory, renderSettings } from "./screens.js";
-import { SCRIPT, resolveStep } from "./media.js";
 import { getProvider } from "./providers/index.js";
 import { createLiveSession } from "./live.js";
 import { readConfig } from "./config.js";
@@ -36,13 +29,10 @@ const state = {
   screen: "home",
   mode: "patient",
 
-  // two independent cursors over the same script
-  patientIndex: 0,
-  clinicianIndex: 0,
 
   caption: "",
   note: "",
-  confidence: 98,
+  confidence: null,
   busy: false,
 
   speechConversation: null,
@@ -60,25 +50,9 @@ const state = {
   bootFailed: false,
 };
 
-/* ------------------------------------------------------------
-   Which entry is on screen right now
-   ------------------------------------------------------------ */
-
-const patientSteps = SCRIPT.filter((s) => s.who === "patient");
-const clinicianSteps = SCRIPT.filter((s) => s.who === "clinician");
-
-function currentEntry() {
-  const steps = state.mode === "patient" ? patientSteps : clinicianSteps;
-  const i = state.mode === "patient" ? state.patientIndex : state.clinicianIndex;
-  const step = steps[i % steps.length];
-  return { entry: resolveStep(step), index: i % steps.length, total: steps.length };
-}
-
 function signState() {
-  const { entry } = currentEntry();
   return {
     mode: state.mode === "patient" ? "sign" : "speak",
-    entry,
     caption: state.caption,
     note: state.note,
     confidence: state.confidence,
@@ -95,18 +69,12 @@ function signState() {
 const isLiveCapability = (direction) => {
   const capability = state.live?.capabilities?.[direction];
   if (capability) return Boolean(capability.live);
-  return Boolean(state.live && !state.live.isMock);
+  return false;
 };
 
 /**
- * True when a tap on the hand should open the camera rather than advance the
- * scripted poses.
- *
- * The camera is not a feature of the recognition engine. It is how the
- * patient's signs get into the app at all, and there is no version of this
- * product where a clinician is shown a stock photograph instead of the person
- * in front of them. With no engine configured the transcript is scripted and
- * labelled Demo — but the patient is still filmed, and consent is still asked.
+ * True when the camera can be used: the engine is ready and the patient has
+ * not declined. Consent is asked first, every time.
  */
 const cameraFlow = () =>
   Boolean(state.liveReady && session && state.live?.consent !== "declined");
@@ -136,7 +104,7 @@ function paint() {
 function go(screen) {
   if (!RENDER[screen] || screen === state.screen) return;
 
-  // Leaving the conversation closes both microphone and camera. A clinician's
+  // Leaving the conversation closes both microphone and camera. A staff's
   // audio session must not keep running behind another screen.
   if (state.screen === "sign") {
     stopSpeechConversation();
@@ -183,15 +151,12 @@ function armSignScreen() {
   if (state.mode === "patient") {
     if (cameraFlow()) {
       armPatient();
-    } else if (state.live?.consent === "declined") {
-      // The patient said no. Fall back to the poses rather than leaving a dead
-      // screen — but never quietly reopen the lens.
-      showPatient(state.patientIndex, "Camera off — using the demo poses.");
     } else {
+      // Declined, or not ready yet. The held card says which; the lens stays shut.
       paint();
     }
   } else {
-    showClinician(state.clinicianIndex, "Tap the speech button and talk.");
+    showStaff("Tap the speech button and talk.");
   }
 }
 
@@ -211,7 +176,7 @@ function armPatient() {
    ------------------------------------------------------------ */
 
 function setMode(mode) {
-  const next = mode === "sign" ? "patient" : "clinician";
+  const next = mode === "sign" ? "patient" : "staff";
   if (next === state.mode) {
     if (next === "patient") onHandTap();
     else toggleSpeechConversation();
@@ -226,42 +191,27 @@ function setMode(mode) {
   if (next === "patient") {
     if (cameraFlow()) {
       armPatient();
-    } else if (state.live?.consent === "declined") {
-      showPatient(state.patientIndex, "Camera off — using the demo poses.");
     } else {
       paint();
     }
   } else {
-    // The patient must never be visible on the clinician page — and the camera
+    // The patient must never be visible on the staff page — and the camera
     // is not merely hidden, it is closed. The Speak tap also starts the session.
     session?.disarm();
-    showClinician(state.clinicianIndex, "Tap Speak to start. A 2-second pause ends each signed segment.");
+    showStaff("Tap Speak to start. A 2-second pause ends each signed segment.");
     toggleSpeechConversation();
   }
 }
 
 /* ------------------------------------------------------------
-   Patient direction — scripted
+   Patient direction — real camera, real recognition
    ------------------------------------------------------------ */
-
-function showPatient(index, note = "") {
-  state.patientIndex = index;
-  const { entry } = currentEntry();
-
-  state.caption = "";
-  state.confidence = 96 + Math.floor(Math.random() * 4);
-  state.note = note;
-
-  paint();
-  typeCaption(entry.text);
-}
 
 /** One tap does both jobs: start the take, or end it. */
 function onHandTap() {
-  // Declined capture, or no session at all: the poses still carry the demo.
   if (!cameraFlow()) {
-    if (!state.liveReady && session === null) return;
-    nextPatient();
+    // Declined earlier: ask again. arm() shows the consent sheet; it never opens the lens by itself.
+    if (state.live?.consent === "declined") session?.arm();
     return;
   }
 
@@ -275,35 +225,29 @@ function onHandTap() {
   else session.record();
 }
 
-function nextPatient() {
-  const next = (state.patientIndex + 1) % patientSteps.length;
-  showPatient(next, "");
-}
-
 /* ------------------------------------------------------------
-   Clinician direction — real mic, provider-generated ASL only
+   Staff direction — real mic, provider-generated ASL only
    ------------------------------------------------------------ */
 
-function showClinician(index, note = "") {
-  state.clinicianIndex = index;
+function showStaff(note = "") {
   state.caption = "";
   state.note = note;
   paint();
 }
 
-function setClinicianNote(text) {
+function setStaffNote(text) {
   state.note = text;
   const el = $("[data-note]", host);
   if (el) el.textContent = text;
 }
 
-function updateClinicianTranscript(transcript = state.caption) {
+function updateStaffTranscript(transcript = state.caption) {
   state.caption = String(transcript || "");
-  if (state.mode !== "clinician") return;
+  if (state.mode !== "staff") return;
   const caption = $("[data-caption]", host);
   if (caption) caption.textContent = state.caption;
   if (state.conversationActive) {
-    setClinicianNote(state.busy
+    setStaffNote(state.busy
       ? "Listening — translating a completed segment."
       : "Listening — a two-second pause completes each segment.");
   }
@@ -327,13 +271,13 @@ function ensureSpeechConversation() {
   state.speechConversation = createSpeechConversation({
     language: "en-US",
     silenceMs: 2_000,
-    onTranscript: (transcript) => updateClinicianTranscript(transcript),
+    onTranscript: (transcript) => updateStaffTranscript(transcript),
     onChunk: (text, index) => {
       state.segmentCounter = index;
       state.signedQueue.push({ id: index, text });
       state.busy = true;
-      if (state.mode === "clinician") {
-        setClinicianNote(state.conversationActive
+      if (state.mode === "staff") {
+        setStaffNote(state.conversationActive
           ? "Listening — translating a completed segment."
           : "Conversation ended — translating the final segment.");
       }
@@ -345,22 +289,22 @@ function ensureSpeechConversation() {
 
       if (speechState.error) {
         state.speechError = speechState.error;
-        setClinicianNote(speechState.error);
+        setStaffNote(speechState.error);
       } else if (speechState.active) {
         state.speechError = "";
-        setClinicianNote(speechState.warning || (state.busy
+        setStaffNote(speechState.warning || (state.busy
           ? "Listening — translating a completed segment."
           : "Listening — a two-second pause completes each segment."));
       } else if (speechState.stopping) {
-        if (!state.speechError) setClinicianNote("Ending conversation…");
+        if (!state.speechError) setStaffNote("Ending conversation…");
       } else if (!state.speechError) {
-        setClinicianNote(state.busy
+        setStaffNote(state.busy
           ? "Conversation ended — finishing the signed segments."
           : "Conversation ended.");
       }
 
       if (wasActive !== state.conversationActive) updateConversationControls();
-      if (speechState.error && state.mode === "clinician") updateConversationControls();
+      if (speechState.error && state.mode === "staff") updateConversationControls();
     },
     onLevel: (level) => {
       const button = $('.dir-btn[data-mode="speak"]', host);
@@ -381,16 +325,16 @@ function drainSignedQueue() {
   const item = state.signedQueue.shift();
   if (!item) {
     state.busy = false;
-    if (state.mode === "clinician" && !state.conversationActive && !state.speechError) {
-      setClinicianNote("Conversation ended.");
+    if (state.mode === "staff" && !state.conversationActive && !state.speechError) {
+      setStaffNote("Conversation ended.");
     }
     return;
   }
 
   state.busy = true;
   state.signedQueueBusy = true;
-  if (state.mode === "clinician") {
-    setClinicianNote(state.conversationActive
+  if (state.mode === "staff") {
+    setStaffNote(state.conversationActive
       ? "Listening — translating a completed segment."
       : "Conversation ended — finishing the signed segments.");
   }
@@ -403,28 +347,28 @@ function drainSignedQueue() {
         videoUrl: result.videoUrl,
         source: result.source || "",
       };
-      if (state.screen === "sign" && state.mode === "clinician") paint();
-      if (state.mode === "clinician") {
-        setClinicianNote(state.conversationActive
+      if (state.screen === "sign" && state.mode === "staff") paint();
+      if (state.mode === "staff") {
+        setStaffNote(state.conversationActive
           ? "Listening — signed the last completed segment."
           : "ASL output ready. Tap Repeat to replay the last segment.");
       }
     } else if (!isLiveCapability("textToSign")) {
-      if (state.mode === "clinician") setClinicianNote("Transcript captured. No live ASL output is configured.");
-    } else if (state.live?.error && state.mode === "clinician") {
-      setClinicianNote(state.live.error);
+      if (state.mode === "staff") setStaffNote("Transcript captured. Sign-Speak is not connected, so there is no signed output.");
+    } else if (state.live?.error && state.mode === "staff") {
+      setStaffNote(state.live.error);
     }
   }).catch((error) => {
-    console.warn("Signa rendering failed:", error);
-    if (state.mode === "clinician") setClinicianNote(String(error?.message || "Could not render this signed segment."));
+    console.warn("Sign-Speak output failed:", error);
+    if (state.mode === "staff") setStaffNote(String(error?.message || "Could not render this signed segment."));
   }).finally(() => {
     state.signedQueueBusy = false;
     state.busy = state.signedQueue.length > 0;
     if (state.busy) drainSignedQueue();
-    else if (state.mode === "clinician" && state.conversationActive && !state.speechError) {
-      setClinicianNote("Listening — a two-second pause completes each segment.");
-    } else if (state.mode === "clinician" && !state.speechError && !state.live?.error) {
-      setClinicianNote(state.lastSignedChunk
+    else if (state.mode === "staff" && state.conversationActive && !state.speechError) {
+      setStaffNote("Listening — a two-second pause completes each segment.");
+    } else if (state.mode === "staff" && !state.speechError && !state.live?.error) {
+      setStaffNote(state.lastSignedChunk
         ? "ASL output ready. Tap Repeat to replay the last segment."
         : "Conversation ended.");
     }
@@ -432,26 +376,26 @@ function drainSignedQueue() {
 }
 
 function startSpeechConversation() {
-  if (state.mode !== "clinician") return;
+  if (state.mode !== "staff") return;
   state.caption = "";
   state.speechError = "";
   state.segmentCounter = 0;
   const caption = $("[data-caption]", host);
   if (caption) caption.textContent = "";
-  setClinicianNote("Starting conversation…");
+  setStaffNote("Starting conversation…");
 
   const speech = ensureSpeechConversation();
   Promise.resolve(session?.warmOutput?.()).catch((error) => {
-    console.warn("Signa output warmup failed:", error);
+    console.warn("Sign-Speak output warmup failed:", error);
   });
   Promise.resolve(speech.start()).then((started) => {
     if (!started && state.conversationActive && !state.speechError) {
-      setClinicianNote("Speech recognition could not start. Check microphone access and try again.");
+      setStaffNote("Speech recognition could not start. Check microphone access and try again.");
     }
   }).catch((error) => {
     console.warn("Could not start speech conversation:", error);
     state.speechError = "Could not start the conversation. Check microphone permission and try again.";
-    setClinicianNote(state.speechError);
+    setStaffNote(state.speechError);
     state.speechConversation?.stop().catch(() => {});
     state.conversationActive = false;
     updateConversationControls();
@@ -469,7 +413,7 @@ function stopSpeechConversation() {
 }
 
 function toggleSpeechConversation() {
-  if (state.mode !== "clinician") return;
+  if (state.mode !== "staff") return;
   if (state.conversationActive) {
     stopSpeechConversation();
     return;
@@ -481,14 +425,14 @@ function repeatSign() {
   const chunk = state.lastSignedChunk;
   const video = $("[data-sign-video]", host);
   if (!chunk?.videoUrl || !video) {
-    setClinicianNote("There is no completed ASL segment to repeat yet.");
+    setStaffNote("There is no completed ASL segment to repeat yet.");
     return;
   }
 
   try { video.currentTime = 0; } catch { /* metadata may still be loading */ }
   const started = video.play?.();
   if (started && typeof started.catch === "function") started.catch(() => {});
-  setClinicianNote(`Repeating the sign for: “${chunk.text}”`);
+  setStaffNote(`Repeating the sign for: “${chunk.text}”`);
 }
 
 /* ------------------------------------------------------------
@@ -516,7 +460,7 @@ function onLiveChange(snap) {
   const prev = state.live || {};
   state.live = snap;
 
-  const material = ["phase", "transcript", "transcriptSource", "confidence", "note", "error", "consent", "signing", "isMock", "capabilities"].some(
+  const material = ["phase", "transcript", "transcriptSource", "confidence", "note", "error", "consent", "signing", "capabilities"].some(
     (k) => JSON.stringify(prev[k]) !== JSON.stringify(snap[k])
   );
 
@@ -537,9 +481,8 @@ async function bootLive() {
   const cfg = readConfig();
 
   try {
-    const { provider, reason, mode } = await getProvider(cfg);
-    if (mode === "mock") console.info("[unmute] scripted demo:", reason);
-    else console.info("[unmute] provider directions:", reason);
+    const { provider, reason } = await getProvider(cfg);
+    console.info("[unmute] engine:", reason);
 
     session = createLiveSession({ provider, config: cfg, onChange: onLiveChange });
     state.live = session.state;
@@ -553,24 +496,6 @@ async function bootLive() {
     state.bootFailed = true;
     paint();
   }
-}
-
-/* --- typewriter for scripted captions ---------------------- */
-
-let typer = null;
-
-function typeCaption(text) {
-  window.clearInterval(typer);
-  const el = $("[data-caption]", host);
-  if (!el) return;
-
-  el.textContent = "";
-  let i = 0;
-  typer = window.setInterval(() => {
-    i += 1;
-    el.textContent = text.slice(0, i);
-    if (i >= text.length) window.clearInterval(typer);
-  }, 26);
 }
 
 /* ------------------------------------------------------------

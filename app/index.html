@@ -3,21 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Unmute — sign-language communication for hospitals</title>
-<meta name="description" content="Two-way sign-language communication for hospitals. The patient signs, the clinician speaks, both are understood.">
+<title>Unmute — sign-language communication between patients and staff</title>
+<meta name="description" content="Two-way sign-language communication between patients and staff, in ASL or English.">
 <meta name="theme-color" content="#E3E1DC">
 
-<!-- ── Live engine ──────────────────────────────────────────────────────
-     Uncomment and fill in to switch the app from the scripted demo to real
-     sign recognition. Use a **PUBLIC** key from client.sign-speak.com —
-     a private key here is a key anyone can spend. See INTEGRATION.md.
-
-     <meta name="signspeak-key" content="PUB-xxxxxxxx">
-     <meta name="signspeak-model" content="SLR.2.sm">
-
-     Leave both commented out and the app runs the scripted demo, labelled
-     "Demo" in the corner. That is the safe default for a public deployment.
-     ─────────────────────────────────────────────────────────────────── -->
+<!-- Live engine: Sign-Speak (IRIS 5) runs on the server. Set SIGNSPEAK_KEY in
+     Netlify's environment variables, then redeploy. No key belongs in this file
+     or in any browser code. Without a key the app says Sign-Speak is not connected. -->
 <link rel="icon" href="assets/favicon.ico">
 
 <!-- Same type stack as liveunmute.com -->

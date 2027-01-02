@@ -1,15 +1,9 @@
 // Camera capture.
 //
-// ── Why video and not landmarks ──────────────────────────────────────────
-// Talksign's Palm 1.0 was going to extract pose landmarks on the device and
-// send only keypoints, so raw video never left the browser. That decision has
-// not survived contact with reality: Palm 1.0 is not released, and Sign-Speak's
-// recognition endpoint takes **base64 video** or a WebSocket video stream.
-//
-// So the privacy property changes, and the app must say so rather than keep
-// claiming the old one. Every capture therefore goes through an explicit
-// consent gate in live.js, and the capture is discarded from memory as soon as
-// the transcript comes back unless the clinician chose to keep it.
+// ── Why video ────────────────────────────────────────────────────────────
+// Sign-Speak's recognition endpoint takes base64 video. Every capture goes
+// through an explicit consent gate in live.js, and the clip is discarded from
+// memory as soon as the transcript comes back.
 //
 // ── Format ───────────────────────────────────────────────────────────────
 // MediaRecorder emits whatever the browser likes: webm/VP9 in Chrome and
@@ -44,7 +38,7 @@ function pickMimeType() {
 /**
  * Open the front camera.
  *
- * `video` only — we are not recording the clinician's voice here, and asking
+ * `video` only — we are not recording the staff's voice here, and asking
  * for an unused microphone permission is one more prompt to explain.
  */
 export async function openCamera({ maxClipMs = 8000, width = 1280, height = 720 } = {}) {

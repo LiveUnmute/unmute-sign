@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Static server for the app screens. No framework, no build step.
+// Static server for the app, plus the Sign-Speak function locally. No framework, no build step.
 // Binds 0.0.0.0 so the preview proxy can reach it.
 
 import { createServer } from "node:http";
@@ -8,7 +8,7 @@ import { extname, join, normalize } from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const signaFunction = require("./netlify/functions/signa.js");
+const signFunction = require("./netlify/functions/sign.js");
 const ROOT = new URL(".", import.meta.url).pathname;
 const PORT = Number(process.env.PORT || 8083);
 const HOST = "0.0.0.0";
@@ -46,7 +46,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
 
-    if (url.pathname === "/api/signa" || url.pathname.startsWith("/api/signa/")) {
+    if (url.pathname === "/api/sign" || url.pathname.startsWith("/api/sign/")) {
       let requestBody = "";
       try {
         requestBody = await readLimited(req, 10_000);
@@ -63,7 +63,7 @@ createServer(async (req, res) => {
       headers["x-nf-client-connection-ip"] ||= req.socket.remoteAddress || "unknown";
 
       try {
-        const result = await signaFunction.handler({
+        const result = await signFunction.handler({
           httpMethod: req.method,
           path: url.pathname,
           headers,

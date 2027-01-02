@@ -1,13 +1,17 @@
-// The two directions have separate providers. This guards against Signa's
-// signing avatar being mistaken for patient-sign recognition.
+// Sign-Speak is the only engine, in both directions.
+//
+// The app is live only when the server reports a Sign-Speak key. With no key,
+// or with the proxy unreachable, the app says so and never substitutes sample
+// content.
 
 import { strict as assert } from "node:assert";
 import { readConfig } from "./js/config.js";
-import { resolveProvider } from "./js/providers/index.js";
+import { resolveProvider, resetProvider } from "./js/providers/index.js";
 
 let pass = 0;
 const ok = async (name, run) => {
   try {
+    resetProvider();
     await run();
     pass += 1;
     console.log(`PASS  ${name}`);
@@ -18,74 +22,85 @@ const ok = async (name, run) => {
 };
 
 const previousFetch = globalThis.fetch;
+const baseCfg = () => ({
+  ...readConfig(),
+  useProxy: true,
+  proxyBase: "/api/sign",
+  proxyProbeMs: 500,
+});
+
 try {
-  await ok("Signa-only configuration activates only English-to-ASL output", async () => {
+  await ok("Sign-Speak with a server key is live in both directions", async () => {
     globalThis.fetch = async (url) => {
-      if (String(url) === "/api/signa/status") {
-        return Response.json({ configured: true, vendor: "Signa AI", from: "en", to: "ase" });
-      }
       if (String(url) === "/api/sign/status") {
-        return Response.json({ configured: false, vendor: "Sign-Speak" });
-      }
-      if (String(url) === "/api/signa/token") {
-        return Response.json({ token: "ct_composition_test", expiresAt: new Date(Date.now() + 300_000).toISOString() });
-      }
-      if (String(url) === "https://api.usesigna.org/v1/sign") {
-        return new Response(new Uint8Array([1, 2, 3]), {
-          status: 200,
-          headers: { "content-type": "application/vnd.signa.sgn" },
-        });
-      }
-      if (String(url) === "https://api.usesigna.org/v1/sign/video") {
-        return new Response(new Blob([new Uint8Array([4, 5, 6])], { type: "video/mp4" }), {
-          status: 200,
-          headers: { "content-type": "video/mp4" },
+        return new Response(JSON.stringify({ configured: true, vendor: "Sign-Speak", model: "iris.5.glance" }), {
+          headers: { "content-type": "application/json" },
         });
       }
       throw new Error(`Unexpected URL ${url}`);
     };
 
-    const cfg = {
-      ...readConfig(),
-      forceProvider: "",
-      useProxy: true,
-      proxyBase: "/api/sign",
-      signaProxyBase: "/api/signa",
-      proxyProbeMs: 500,
-      signSpeakKey: "",
-      talksignKey: "",
-    };
-    const { provider, mode } = await resolveProvider(cfg);
-
-    assert.equal(mode, "partial");
-    assert.equal(provider.capabilities.signToText.live, false);
-    assert.equal(provider.capabilities.signToText.provider, "mock");
+    const { provider, mode } = await resolveProvider(baseCfg());
+    assert.equal(mode, "live");
+    assert.equal(provider.capabilities.signToText.live, true);
+    assert.equal(provider.capabilities.signToText.provider, "signspeak");
     assert.equal(provider.capabilities.textToSign.live, true);
-    assert.equal(provider.capabilities.textToSign.vendor, "Signa AI");
-
-    const recognized = await provider.signToText({ hints: ["My chest hurts."] });
-    assert.equal(recognized.source, "mock");
-
-    const signed = await provider.textToSign({ text: "Where does it hurt?" });
-    assert.equal(signed.source, "signa");
-    assert.match(signed.videoUrl, /^blob:/);
-    URL.revokeObjectURL(signed.videoUrl);
+    assert.equal(provider.capabilities.textToSign.provider, "signspeak");
   });
 
-  await ok("forced mock mode never probes either vendor", async () => {
-    let called = false;
-    globalThis.fetch = async () => {
-      called = true;
-      throw new Error("vendor probe should be skipped");
+  await ok("no server key: not live, and calls fail with a clear reason", async () => {
+    globalThis.fetch = async (url) => {
+      if (String(url) === "/api/sign/status") {
+        return new Response(JSON.stringify({ configured: false, vendor: "Sign-Speak" }), {
+          headers: { "content-type": "application/json" },
+        });
+      }
+      throw new Error(`Unexpected URL ${url}`);
     };
-    const { provider, mode } = await resolveProvider({ ...readConfig(), forceProvider: "mock" });
-    assert.equal(mode, "mock");
+
+    const { provider, mode, reason } = await resolveProvider(baseCfg());
+    assert.equal(mode, "unavailable");
     assert.equal(provider.capabilities.signToText.live, false);
     assert.equal(provider.capabilities.textToSign.live, false);
-    assert.equal(called, false);
+    assert.match(reason, /not connected/);
+    await assert.rejects(provider.signToText({}), /not connected/);
+    await assert.rejects(provider.textToSign({ text: "hello" }), /not connected/);
+  });
+
+  await ok("proxy unreachable: unavailable, not a crash", async () => {
+    globalThis.fetch = async () => {
+      throw new TypeError("network down");
+    };
+
+    const { provider, mode } = await resolveProvider(baseCfg());
+    assert.equal(mode, "unavailable");
+    assert.equal(provider.capabilities.signToText.live, false);
+    assert.equal(provider.capabilities.textToSign.live, false);
+  });
+
+  await ok("a page that is not the function (HTML) counts as not connected", async () => {
+    globalThis.fetch = async () =>
+      new Response("<!doctype html><title>app</title>", { headers: { "content-type": "text/html" } });
+
+    const { mode } = await resolveProvider(baseCfg());
+    assert.equal(mode, "unavailable");
+  });
+
+  await ok("the app never probes any other vendor", async () => {
+    const probed = [];
+    globalThis.fetch = async (url) => {
+      probed.push(String(url));
+      return new Response(JSON.stringify({ configured: false }), {
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    await resolveProvider(baseCfg());
+    assert.deepEqual(probed, ["/api/sign/status"]);
   });
 } finally {
   globalThis.fetch = previousFetch;
+  resetProvider();
 }
 
 console.log(`\n${pass} passed`);

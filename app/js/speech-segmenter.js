@@ -1,4 +1,4 @@
-// Silence-based speech boundaries for clinician turns. Audio analysis calls
+// Silence-based speech boundaries for staff turns. Audio analysis calls
 // markVoice() while speech is present; after `silenceMs` without another mark,
 // onSilence() runs once for that segment.
 

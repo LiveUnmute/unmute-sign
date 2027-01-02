@@ -15,7 +15,7 @@
   NODE_VERSION = "22"
 
 # --- functions -----------------------------------------------------------
-# Separate Sign-Speak and Signa proxies keep each vendor key server-side.
+# The Sign-Speak proxy keeps the vendor key server-side.
 # Relative to this file's base directory, so it resolves to app/netlify/functions.
 
 [functions]
@@ -71,11 +71,6 @@
 # either wait, or rename the file (a new filename is a new URL).
 
 [[headers]]
-  for = "/media/*"
-  [headers.values]
-    Cache-Control = "public, max-age=86400"
-
-[[headers]]
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=604800"
@@ -90,19 +85,11 @@
     X-Frame-Options = "SAMEORIGIN"
 
 # --- routes --------------------------------------------------------------
-# /app and /demo are the short links you hand to a tester.
+# /app and /demo are short links.
 
 [[redirects]]
   from = "/app"
   to = "/app.html"
-  status = 200
-
-# The tester page. Declared before the catch-all so /tester does not land on
-# the app shell.
-
-[[redirects]]
-  from = "/tester"
-  to = "/tester.html"
   status = 200
 
 # The vendor proxy. Browsers call /api/sign/*, the function attaches the key.
@@ -111,14 +98,6 @@
 [[redirects]]
   from = "/api/sign/*"
   to = "/.netlify/functions/sign/:splat"
-  status = 200
-  force = true
-
-# Signa's server-side token broker keeps SIGNA_KEY out of the browser. The
-# browser uses a short-lived client token for ASL output, not patient recognition.
-[[redirects]]
-  from = "/api/signa/*"
-  to = "/.netlify/functions/signa/:splat"
   status = 200
   force = true
 

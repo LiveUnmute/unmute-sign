@@ -1,128 +1,53 @@
-# App screens
+# Unmute — app
 
-Four screens, in Unmute's own design language, wired to a scripted
-conversation and a real microphone.
+Two-way sign-language communication between patients and staff.
+
+- **Patient → staff.** The patient signs to the camera. Sign-Speak IRIS 5 reads the
+  clip and returns English text. Staff see the text and confirm it before it is
+  spoken.
+- **Staff → patient.** Staff speak or type. Sign-Speak renders the reply as an ASL
+  video for the patient.
+
+Nothing in the app is sample content. If Sign-Speak is not connected on a
+deployment, the app says so and does not substitute a demo.
+
+## Layout
 
 ```
-app/
-├── index.html        the app — full bleed at every width
-├── app.html          forwards to / (kept so old links work)
-├── TESTER_GUIDE.md   hand this to a tester — supported phrases and what to look for
-├── css/app.css       all styling
-├── js/screens.js     the four screens as markup
-├── js/media.js       sign media + the pre-arranged conversation   ← edit here
-├── js/app.js         navigation, microphone, simulation
-├── js/providers/     directional providers: Signa output, Sign-Speak, mock, Talksign skeleton
-├── ROADMAP_TO_LIVE.md  remaining work and pilot-readiness gates
-├── assets/           logo, favicon
-├── media/            patient-01…05, translator-01…05
-├── netlify.toml      deploy config for app.liveunmute.com
-├── DEPLOY.md         how to ship it to the subdomain
-└── server.mjs        static server on :8083
+index.html / app.html     the app shell (app.html forwards to /)
+js/app.js                 screens, navigation, the two directions
+js/live.js                camera, consent, recording, confirmation, signed output
+js/capture.js             camera and recorder
+js/speech-conversation.js staff speech (browser SpeechRecognition)
+js/providers/signspeak.js browser side of the Sign-Speak proxy
+js/providers/index.js     checks whether Sign-Speak is connected
+netlify/functions/sign.js the Sign-Speak proxy; holds SIGNSPEAK_KEY server-side
+server.mjs                local static server that also runs the proxy
 ```
 
-```bash
-cd app && PORT=8083 node server.mjs
+## Configuration
+
+Set `SIGNSPEAK_KEY` in the server environment only (Netlify → Site configuration →
+Environment variables, then redeploy). Never put a key in the HTML, in
+`js/config.js`, or in any file in this folder.
+
+## Tests
+
+Run each file by its path:
+
+```
+node test-routes.mjs
+node test-sign-screen.mjs
+node test-sign-function.mjs
+node test-provider-composition.mjs
+node test-speech-conversation.mjs
+node test-speech-segmenter.mjs
 ```
 
-The local server also routes `/api/signa/*` to the same function handler used by
-Netlify. Without `SIGNA_KEY` it stays in demo mode. Provide the key through your
-local process environment for a sandbox test; never put it in a tracked file.
+## Run locally
 
-Open `/` — it is the app, at any width. No frame, no backdrop, no board: the
-screens fill the window, with the content held to a readable column and the
-background running edge to edge. On a phone, safe-area insets are respected.
-
-There is no drawn status bar. On a phone the device's own status bar is the one
-that should show, so the mock `9:41` strip was removed from all four screens
-and the top padding now takes `env(safe-area-inset-top)` instead.
-
-To deploy, see **DEPLOY.md** — the DNS for liveunmute.com is already on Netlify DNS, so the subdomain needs no Namecheap work.
-
-## Changing an image to a video
-
-Everything about a phrase lives in `js/media.js`. Each entry has a `media`
-field, and the extension decides how it renders:
-
-```js
-{ id: "chest", text: "My chest hurts.", media: "media/patient-02.jpg" }   // still
-{ id: "chest", text: "My chest hurts.", media: "media/patient-02.mp4" }   // video
-{ id: "chest", text: "My chest hurts.", media: "https://…/sign-02.mp4" }  // remote
+```
+PORT=8083 node server.mjs
 ```
 
-`.mp4`, `.webm`, `.mov` and `.m4v` all render as a muted, looping,
-`playsinline` video. Nothing else changes. Drop the file in `media/` and edit
-the one string.
-
-**Framing:** the stage crops the sides only, never the top or bottom
-(`object-position: center 34%`). Shoot or generate vertical media with the
-subject centred and clear space above and below the hands. If a particular
-clip needs letterboxing instead, add `data-fit="contain"` to `.stage` in
-`renderSign`.
-
-## Layout on the Sign screen
-
-Nothing is panelled. The caption, the confidence label and the two direction
-buttons float directly on the footage, so the signer is never hidden behind a
-white sheet. Legibility comes from a gradient scrim at the foot of the frame
-and a soft text shadow, not from a background box. The tab bar is glass on this
-screen for the same reason.
-
-If a particular clip is too bright at the bottom, darken `.scrim` rather than
-reintroducing a panel.
-
-## Media and the Speak direction
-
-- **Patient demo poses** — `media/patient-01…05.jpg` remain the scripted fallback
-  when patient capture is declined or cannot start.
-- **Legacy translator illustrations** — `media/translator-01…05.jpg` are not
-  rendered on the clinician **Speak** screen. Speak has a dedicated mount for
-  the animated Signa idle-avatar API and does not substitute a static portrait
-  or scripted signer. That idle-avatar API is not wired into the app yet.
-
-The existing Signa integration accepts text and returns an MP4 after a phrase;
-it is separate from the animated idle-avatar session shown in the Signa demo.
-The legacy illustrations may still appear in non-Speak decorative UI and are
-not evidence of live signing.
-
-## What is real and what is scripted
-
-| | |
-|---|---|
-| **Real** | The microphone permission prompt, audio stream, input-level ring, and browser speech transcript where `SpeechRecognition` is supported. The clinician Speak control stays active across turns; two seconds of silence completes a signing chunk. With a valid `SIGNA_KEY` in the matching deploy context, a short-lived client token lets Signa render the text as an ASL avatar video. |
-| **Scripted until recognition is configured** | Patient sign → English. Signa does not recognise sign-language video; patient phrases still come from `SCRIPT` in `media.js` until a separate recognition provider such as Sign-Speak is configured. |
-
-The sign screen labels the current direction's engine independently. A live
-Signa avatar never implies that patient signing is being recognised. See
-[`SIGNA_INTEGRATION.md`](./SIGNA_INTEGRATION.md) for setup and limits, and
-[`INTEGRATION.md`](./INTEGRATION.md) for the Sign-Speak recognition path.
-
-**Browser speech recognition needs a secure context.** It works on `https://`
-and on `localhost`; it may not prompt on a plain-`http` LAN address.
-
-## The conversation
-
-`SCRIPT` in `js/media.js` remains the patient-side scripted demo. On the
-clinician side, one tap on **Speak** starts a continuing speech-recognition
-session. The transcript appears live; each two-second pause completes the
-current English chunk and queues it for ASL output without closing the session.
-A second tap ends recognition and the input meter. **Repeat** replays the most
-recent successfully rendered chunk; if the next one is still rendering, the
-previous output remains available.
-
-Patient-demo poses keep their own cursor. Switching directions does not turn a
-Signa avatar into patient-sign recognition.
-
-## Known gaps
-
-- The animated idle-avatar API is not yet wired into Speak. No static image is
-  shown there. The existing Signa text-to-video path produces an MP4 only after
-  it receives a completed phrase, and that output is not clinically or
-  linguistically validated.
-- History and Settings are static.
-- Signa's server function now mints short-lived client tokens; the browser
-  calls Signa directly for `.sgn` and MP4 rendering so video work avoids the
-  Netlify synchronous timeout. Verify `SIGNA_KEY` in the exact deploy context
-  and complete a live sandbox test before treating output as connected.
-- Patient ASL → English remains scripted until Sign-Speak recognition is
-  configured. `talksign.js` is still an unverified skeleton.
+Then open http://localhost:8083. The Sign-Speak status is at `/api/sign/status`.

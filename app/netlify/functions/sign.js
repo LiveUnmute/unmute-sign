@@ -1,50 +1,66 @@
 "use strict";
 
-// The sign-language proxy.
+// Sign-Speak proxy, IRIS 5 edition.
 //
 // ── Why this exists ──────────────────────────────────────────────────────
-// The app is static files. Any key shipped in the browser is a key the whole
-// internet can read and spend. So the vendor key lives here, in a Netlify
-// Function's environment, and never reaches the client.
+// The app is static files. A vendor key shipped to the browser is a key anyone
+// can read and spend, so the Sign-Speak key lives in this function's
+// environment (SIGNSPEAK_KEY) and never reaches the client.
 //
-// It also removes a different problem: Sign-Speak has to allow the calling
-// origin. With this proxy, the caller is a Netlify server, not a browser, so a
-// missing CORS allowlist on their side can no longer break the app.
+// ── Both directions, one engine ──────────────────────────────────────────
+//   Patient signs → text   IRIS 5 translation (iris.5.glance)
+//   Staff text → signs     Sign-Speak generation (slg.3.md)
 //
-// ── The constraints that shape the code ──────────────────────────────────
-// Netlify Functions are AWS Lambda:
-//   · 6 MB maximum request payload
-//   · 10 s default timeout (26 s at most)
+// Endpoints follow the Sign-Speak v1 docs, the same ones the IRIS 5 hackathon
+// client uses:
+//   POST /v1/files                       upload a clip (purpose before file)
+//   GET  /v1/files/{id}                  wait until ready
+//   POST /v1/sign/translations           IRIS 5 job
+//   GET  /v1/sign/translations/{id}      poll until completed
+//   DELETE /v1/files/{id}                always attempted once the job ends
+//   POST /v1/sign/generations            signing-video job
+//   GET  /v1/sign/generations/{id}       poll until completed
 //
-// The vendor's BLOCKING mode holds a connection for up to 30 s, which would be
-// killed here. So proxy mode uses BATCH: POST returns a request id immediately,
-// and the client polls. Every individual call is short. `app/js/providers/
-// signspeak.js` already understands a 202 and polls — this function just has to
-// stay out of the way.
+// ── Netlify constraints ──────────────────────────────────────────────────
+// Functions are AWS Lambda: 6 MB request payload, 10 s timeout. So every call
+// here is one short step. The browser polls; nothing waits inside a request.
 //
-// ── What it will and will not do ─────────────────────────────────────────
-// It forwards exactly five routes, listed in RULES. It is not a general proxy:
-// an open relay that attaches your vendor key to any URL is worse than no
-// proxy at all.
+// Recognition ids are "fileId" until the translation starts, then
+// "fileId~jobId". The browser just passes the id back.
+//
+// ── Unverified until a live key runs ─────────────────────────────────────
+// - The generation model name (slg.3.md) and the generated video field
+//   (video.url or url).
+// - Whether the generated video URL needs the key to download.
+// - Translation result fields (text, confidence). Fallbacks are read from
+//   both top level and `result`.
 
-const VENDOR = "https://api.sign-speak.com";
+const { randomUUID } = require("crypto");
 
-/** Route allowlist. Anything not here is rejected before the key is touched. */
+const VENDOR = "https://api.sign-speak.com/v1";
+const RECOGNITION_MODEL = "iris.5.glance"; // fixed: IRIS 5 is the only recognition engine
+const GENERATION_MODEL = process.env.SIGNSPEAK_GENERATION_MODEL || "slg.3.md";
+const VENDOR_TIMEOUT_MS = 8000; // under Lambda's 10 s
+const MAX_TEXT_CHARS = 500;
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,120}$/;
+const ALLOWED_MIME = new Set(["video/webm", "video/mp4", "video/quicktime"]);
+
+/** Route allowlist. Anything not here is refused before the key is touched. */
 const RULES = {
-  "POST /recognizeASL": { maxBytes: 5_000_000 }, // base64 video; Lambda caps at 6 MB
-  "POST /produceASL": { maxBytes: 400_000 }, // a sentence of English
-  "GET /recognizeASL": { maxBytes: 0 }, // batch poll
-  "GET /produceASL": { maxBytes: 0 }, // batch poll
-  "GET /status": { maxBytes: 0 }, // readiness, answered locally
+  "POST /recognize": { maxBytes: 5_000_000 }, // base64 clip; Lambda caps at 6 MB
+  "GET /recognize": { maxBytes: 0 }, // poll
+  "POST /produce": { maxBytes: 4_000 }, // a sentence
+  "GET /produce": { maxBytes: 0 }, // poll
+  "GET /status": { maxBytes: 0 },
 };
 
-// ── crude but honest rate limiting ───────────────────────────────────────
-// A warm Lambda keeps this map; a cold start resets it. That is not a
-// security control, it is a burst guard so one tab in a loop cannot drain the
-// account before a human notices. The real ceiling is the vendor's quota.
+// ── crude burst guard ────────────────────────────────────────────────────
+// A warm Lambda keeps this map; a cold start resets it. It stops one tab in a
+// loop from draining the account. It is not a security control.
+// Polling is part of every job, so the limit is set to cover a full poll run.
 
 const WINDOW_MS = 60_000;
-const PER_IP = 30;
+const PER_IP = 120;
 const hits = new Map();
 
 function rateLimited(ip) {
@@ -58,7 +74,6 @@ function rateLimited(ip) {
 
   entry.n += 1;
 
-  // Keep the map from growing without bound on a long-lived instance.
   if (hits.size > 500) {
     for (const [k, v] of hits) if (now - v.start > WINDOW_MS) hits.delete(k);
   }
@@ -77,9 +92,9 @@ function clientIp(event) {
 }
 
 /**
- * Work out which vendor route was asked for.
- * Netlify rewrites `/api/sign/x` to `/.netlify/functions/sign/x`, and which of
- * the two arrives in `event.path` depends on the redirect; both are handled.
+ * Work out which route was asked for. Netlify rewrites /api/sign/x to
+ * /.netlify/functions/sign/x, and which of the two arrives in event.path
+ * depends on the redirect, so both are handled.
  */
 function resolvePath(event) {
   let p = event.path || "";
@@ -95,7 +110,6 @@ function resolvePath(event) {
     }
   }
 
-  // Optional ?action= override, for callers that cannot rewrite the path.
   const qs = event.queryStringParameters || {};
   if (qs.action) p = `/${qs.action}`;
 
@@ -104,19 +118,18 @@ function resolvePath(event) {
   return p.startsWith("/") ? p : `/${p}`;
 }
 
-/** Rebuild the query string, dropping our own `action` control parameter. */
-function forwardQuery(event) {
-  const qs = { ...(event.queryStringParameters || {}) };
-  delete qs.action;
-  const s = new URLSearchParams(qs).toString();
-  return s ? `?${s}` : "";
-}
-
 function bodyBytes(event) {
   if (!event.body) return 0;
   return event.isBase64Encoded
     ? Math.floor((event.body.length * 3) / 4)
     : Buffer.byteLength(event.body, "utf8");
+}
+
+function bodyText(event) {
+  if (!event.body) return "";
+  return event.isBase64Encoded
+    ? Buffer.from(event.body, "base64").toString("utf8")
+    : event.body;
 }
 
 const ALLOWED_ORIGINS = (
@@ -153,6 +166,205 @@ function reply(statusCode, body, event, extra = {}) {
   };
 }
 
+function apiKey() {
+  return process.env.SIGNSPEAK_KEY || "";
+}
+
+/** One vendor call with a hard timeout. Throws an Error carrying .status. */
+async function vendor(method, path, { json, form, idempotent = false } = {}) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), VENDOR_TIMEOUT_MS);
+  const headers = { Authorization: `Bearer ${apiKey()}` };
+  if (json !== undefined) headers["Content-Type"] = "application/json";
+  if (idempotent) headers["Idempotency-Key"] = randomUUID();
+
+  try {
+    const res = await fetch(`${VENDOR}${path}`, {
+      method,
+      headers,
+      body: form ?? (json !== undefined ? JSON.stringify(json) : undefined),
+      signal: ac.signal,
+    });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    if (!res.ok) {
+      const err = new Error(`Sign-Speak ${res.status}`);
+      err.status = res.status;
+      err.detail = (data?.error?.message || data?.message || "").slice(0, 200);
+      throw err;
+    }
+    return { status: res.status, data: data || {} };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Best-effort delete. Returns true only if the vendor confirmed it. */
+async function deleteClip(fileId) {
+  try {
+    await vendor("DELETE", `/files/${encodeURIComponent(fileId)}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function vendorFailure(event, err) {
+  const aborted = err?.name === "AbortError";
+  if (aborted) {
+    return reply(504, { error: "upstream_timeout", message: "Sign-Speak did not answer in time. Try again." }, event);
+  }
+  if (err?.status) {
+    return reply(
+      502,
+      { error: "upstream_error", message: `Sign-Speak returned ${err.status}.`, detail: err.detail || undefined },
+      event
+    );
+  }
+  return reply(502, { error: "upstream_unreachable", message: "Could not reach Sign-Speak." }, event);
+}
+
+// ── recognition: patient signs → text (IRIS 5) ───────────────────────────
+
+async function startRecognition(event) {
+  let body;
+  try {
+    body = JSON.parse(bodyText(event) || "{}");
+  } catch {
+    return reply(400, { error: "bad_json", message: "Request body must be JSON." }, event);
+  }
+
+  const payload = typeof body.payload === "string" ? body.payload.replace(/^data:[^,]*,/, "") : "";
+  if (!payload) return reply(400, { error: "no_clip", message: "No clip was sent." }, event);
+
+  const mimeType = ALLOWED_MIME.has(body.mimeType) ? body.mimeType : "video/webm";
+  const bytes = Buffer.from(payload, "base64");
+  if (!bytes.length) return reply(400, { error: "no_clip", message: "The clip is empty." }, event);
+
+  // The API rejects a file sent before the purpose field.
+  const form = new FormData();
+  form.append("purpose", "input");
+  form.append("file", new Blob([bytes], { type: mimeType }), "clip");
+
+  const file = await vendor("POST", "/files", { form });
+  if (!file.data.id) return reply(502, { error: "upstream_error", message: "Sign-Speak returned no file id." }, event);
+  return reply(202, { id: file.data.id, status: "uploaded" }, event);
+}
+
+async function pollRecognition(event) {
+  const raw = event.queryStringParameters?.id || "";
+  if (!ID_PATTERN.test(raw.split("~")[0] || "") || raw.split("~").length > 2) {
+    return reply(400, { error: "bad_id", message: "Unknown recognition id." }, event);
+  }
+  const [fileId, jobId] = raw.split("~");
+
+  if (!jobId) {
+    // Waiting for the upload to be ready before starting the translation.
+    const file = await vendor("GET", `/files/${encodeURIComponent(fileId)}`);
+    const state = file.data.status;
+
+    if (state === "rejected" || state === "failed") {
+      const deleted = await deleteClip(fileId);
+      return reply(200, { status: "failed", code: "clip_rejected", message: "Sign-Speak rejected this clip.", clipDeleted: deleted }, event);
+    }
+    if (state !== "ready") return reply(202, { status: "pending", id: raw }, event);
+
+    const job = await vendor("POST", "/sign/translations", {
+      idempotent: true,
+      json: {
+        model: RECOGNITION_MODEL,
+        input: { file_id: fileId },
+        sign_language: "ase",
+        language: "en",
+        response_format: "json",
+        metadata: { app: "unmute-app" },
+      },
+    });
+    if (!job.data.id) return reply(502, { error: "upstream_error", message: "Sign-Speak returned no job id." }, event);
+    return reply(202, { status: "pending", id: `${fileId}~${job.data.id}` }, event);
+  }
+
+  const job = await vendor("GET", `/sign/translations/${encodeURIComponent(jobId)}`);
+  const state = job.data.status;
+
+  if (state === "completed") {
+    const deleted = await deleteClip(fileId);
+    return reply(
+      200,
+      {
+        status: "completed",
+        model: RECOGNITION_MODEL,
+        text: String(job.data.text ?? job.data.result?.text ?? "").trim(),
+        confidence: job.data.confidence ?? job.data.result?.confidence ?? null,
+        clipDeleted: deleted,
+      },
+      event
+    );
+  }
+
+  if (["failed", "error", "cancelled", "canceled", "rejected"].includes(state)) {
+    const deleted = await deleteClip(fileId);
+    return reply(
+      200,
+      { status: "failed", code: job.data.error?.code || "translation_failed", message: "Sign-Speak could not read this clip.", clipDeleted: deleted },
+      event
+    );
+  }
+
+  return reply(202, { status: "pending", id: raw }, event);
+}
+
+// ── generation: staff text → signing video ───────────────────────────────
+
+async function startProduction(event) {
+  let body;
+  try {
+    body = JSON.parse(bodyText(event) || "{}");
+  } catch {
+    return reply(400, { error: "bad_json", message: "Request body must be JSON." }, event);
+  }
+
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  if (!text) return reply(400, { error: "no_text", message: "Nothing to sign." }, event);
+  if (text.length > MAX_TEXT_CHARS) {
+    return reply(400, { error: "text_too_long", message: `Keep replies under ${MAX_TEXT_CHARS} characters.` }, event);
+  }
+
+  const job = await vendor("POST", "/sign/generations", {
+    idempotent: true,
+    json: { model: GENERATION_MODEL, input: { text }, metadata: { app: "unmute-app" } },
+  });
+  if (!job.data.id) return reply(502, { error: "upstream_error", message: "Sign-Speak returned no job id." }, event);
+  return reply(202, { status: "pending", id: job.data.id, model: GENERATION_MODEL }, event);
+}
+
+async function pollProduction(event) {
+  const id = event.queryStringParameters?.id || "";
+  if (!ID_PATTERN.test(id)) return reply(400, { error: "bad_id", message: "Unknown generation id." }, event);
+
+  const job = await vendor("GET", `/sign/generations/${encodeURIComponent(id)}`);
+  const state = job.data.status;
+
+  if (state === "completed") {
+    const videoUrl = job.data.video?.url ?? job.data.url ?? null;
+    if (!videoUrl) {
+      return reply(200, { status: "failed", code: "no_video", message: "Sign-Speak returned no video." }, event);
+    }
+    return reply(200, { status: "completed", videoUrl, model: GENERATION_MODEL }, event);
+  }
+
+  if (["failed", "error", "cancelled", "canceled", "rejected"].includes(state)) {
+    return reply(200, { status: "failed", code: job.data.error?.code || "generation_failed", message: "Sign-Speak could not make the signing video." }, event);
+  }
+
+  return reply(202, { status: "pending", id }, event);
+}
+
 // ── the handler ──────────────────────────────────────────────────────────
 
 exports.handler = async (event) => {
@@ -165,16 +377,16 @@ exports.handler = async (event) => {
 
   // /status is answered locally and never contacts the vendor.
   if (path === "/status") {
-    const key = process.env.SIGNSPEAK_KEY || process.env.SIGNSPEAK_PUBLIC_KEY || "";
+    const configured = Boolean(apiKey());
     return reply(
       200,
       {
-        configured: Boolean(key),
+        configured,
         vendor: "Sign-Speak",
-        model: process.env.SIGNSPEAK_MODEL || "SLR.2.sm",
+        model: RECOGNITION_MODEL,
+        generationModel: GENERATION_MODEL,
         mode: "proxy",
-        requestClass: "BATCH",
-        note: key
+        note: configured
           ? "Server-side key present. Requests are forwarded from Netlify, never from the browser."
           : "No server-side key set. Set SIGNSPEAK_KEY in Netlify's environment variables.",
       },
@@ -183,37 +395,24 @@ exports.handler = async (event) => {
   }
 
   const rule = RULES[`${method} ${path}`];
-
   if (!rule) {
     return reply(
       403,
-      {
-        error: "route_not_allowed",
-        message: `The proxy does not forward ${method} ${path}.`,
-        allowed: Object.keys(RULES),
-      },
+      { error: "route_not_allowed", message: `The proxy does not forward ${method} ${path}.`, allowed: Object.keys(RULES) },
       event
     );
   }
 
-  const ip = clientIp(event);
-  if (rateLimited(ip)) {
-    return reply(
-      429,
-      { error: "rate_limited", message: "Too many requests from this address in the last minute." },
-      event
-    );
+  if (rateLimited(clientIp(event))) {
+    return reply(429, { error: "rate_limited", message: "Too many requests from this address in the last minute." }, event);
   }
 
-  const key = process.env.SIGNSPEAK_KEY || process.env.SIGNSPEAK_PUBLIC_KEY || "";
-
-  if (!key) {
+  if (!apiKey()) {
     return reply(
       503,
       {
         error: "not_configured",
-        message:
-          "SIGNSPEAK_KEY is not set on this deployment. Set it in Netlify → Site configuration → Environment variables, then redeploy.",
+        message: "SIGNSPEAK_KEY is not set on this deployment. Set it in Netlify → Site configuration → Environment variables, then redeploy.",
       },
       event
     );
@@ -225,60 +424,22 @@ exports.handler = async (event) => {
       413,
       {
         error: "payload_too_large",
-        message: `${Math.round(size / 1024)} KB exceeds the ${Math.round(
-          rule.maxBytes / 1024
-        )} KB limit for this route. Shorten the clip.`,
+        message: `${Math.round(size / 1024)} KB exceeds the ${Math.round(rule.maxBytes / 1024)} KB limit for this route. Shorten the clip.`,
       },
       event
     );
   }
-
-  const target = `${VENDOR}${path}${forwardQuery(event)}`;
-
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 8000); // under Lambda's 10 s
 
   try {
-    const upstream = await fetch(target, {
-      method,
-      headers: {
-        "content-type": "application/json",
-        authorization: key,
-      },
-      body: method === "GET" ? undefined : event.isBase64Encoded
-        ? Buffer.from(event.body, "base64").toString("utf8")
-        : event.body,
-      signal: ac.signal,
-    });
-
-    const text = await upstream.text();
-
-    // Pass the vendor's status through untouched: 202 in particular is
-    // meaningful to the client, which reacts by polling.
-    return {
-      statusCode: upstream.status,
-      headers: {
-        "content-type": upstream.headers.get("content-type") || "application/json",
-        "cache-control": "no-store",
-        "x-unmute-proxy": "1",
-        "x-unmute-upstream-status": String(upstream.status),
-        ...corsHeaders(event),
-      },
-      body: text,
-    };
+    if (path === "/recognize" && method === "POST") return await startRecognition(event);
+    if (path === "/recognize" && method === "GET") return await pollRecognition(event);
+    if (path === "/produce" && method === "POST") return await startProduction(event);
+    if (path === "/produce" && method === "GET") return await pollProduction(event);
+    return reply(404, { error: "not_found" }, event);
   } catch (err) {
-    const aborted = err?.name === "AbortError";
-    return reply(
-      aborted ? 504 : 502,
-      {
-        error: aborted ? "upstream_timeout" : "upstream_unreachable",
-        message: aborted
-          ? "Sign-Speak did not answer within 8 seconds. The clip is probably too long for the proxy — BATCH mode should return instantly, so check request_class."
-          : `Could not reach Sign-Speak: ${String(err?.message || err).slice(0, 160)}`,
-      },
-      event
-    );
-  } finally {
-    clearTimeout(timer);
+    return vendorFailure(event, err);
   }
 };
+
+// Exported for the local tests only. Netlify ignores extra exports.
+exports._internal = { resolvePath, RULES, RECOGNITION_MODEL };

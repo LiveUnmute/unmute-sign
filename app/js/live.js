@@ -1,9 +1,8 @@
 // The live conversation.
 //
-// This is the module that turns the demo into a product: it owns the camera,
-// the consent gate, the round-trip to whichever engine is configured, and the
-// patient-confirmation step between "the model produced a sentence" and "the
-// clinician heard it".
+// This is the module that runs the live conversation: it owns the camera,
+// the consent gate, the round-trip to Sign-Speak, and the patient-confirmation
+// step between "the model produced a sentence" and "staff heard it".
 //
 // ── The state machine ────────────────────────────────────────────────────
 //
@@ -19,9 +18,9 @@
 //                                          accept ──▶ spoken
 //                                          discard ─▶ ready
 //
-// Nothing is spoken to a clinician that the patient has not confirmed. That is
+// Nothing is spoken to a staff that the patient has not confirmed. That is
 // not a UX nicety — at 84–90% recognition accuracy, one sentence in ten is
-// wrong, and on a ward a wrong sentence is a clinical event. The confirmation
+// wrong, and a wrong sentence is a real cost. The confirmation
 // step is the product.
 
 import { openCamera, createRecorder, blobToBase64, bindPreview, supportsRecording } from "./capture.js";
@@ -31,12 +30,12 @@ const SPEECH = typeof window !== "undefined" ? window.speechSynthesis : null;
 export function createLiveSession({ provider, config, onChange = () => {} }) {
   const capabilities = provider?.capabilities || {
     signToText: {
-      live: Boolean(provider?.signToText && provider?.name !== "mock"),
+      live: Boolean(provider?.signToText && provider?.name === "signspeak"),
       provider: provider?.name || "none",
       vendor: provider?.vendor || null,
     },
     textToSign: {
-      live: Boolean(provider?.textToSign && provider?.name !== "mock"),
+      live: Boolean(provider?.textToSign && provider?.name === "signspeak"),
       provider: provider?.name || "none",
       vendor: provider?.vendor || null,
     },
@@ -55,9 +54,8 @@ export function createLiveSession({ provider, config, onChange = () => {} }) {
     providerName: provider?.name || "none",
     vendor: provider?.vendor || null,
     capabilities,
-    isMock: !capabilities.signToText.live && !capabilities.textToSign.live,
     clipUrl: "",
-    signing: null, // { videoUrl, durationMs } for the clinician direction
+    signing: null, // { videoUrl, durationMs } for the staff direction
     history: [],
     msLeft: 0,
   };
@@ -143,7 +141,7 @@ export function createLiveSession({ provider, config, onChange = () => {} }) {
     set({
       consent: "declined",
       phase: "blocked",
-      note: "No capture without consent. The scripted demo is still available.",
+      note: "No capture without consent.",
     });
   }
 
@@ -159,7 +157,7 @@ export function createLiveSession({ provider, config, onChange = () => {} }) {
   }
 
   /* ---------------------------------------------------------------
-     Patient signs → clinician reads and hears
+     Patient signs → staff reads and hears
      --------------------------------------------------------------- */
 
   async function record() {
@@ -262,7 +260,7 @@ export function createLiveSession({ provider, config, onChange = () => {} }) {
     });
 
     s.lastHint = s.transcript;
-    set({ phase: "spoken", note: "Spoken to the clinician.", signing: null });
+    set({ phase: "spoken", note: "Spoken to the staff.", signing: null });
   }
 
   /** The patient says no: discard, no trace of it in history. */
@@ -278,7 +276,7 @@ export function createLiveSession({ provider, config, onChange = () => {} }) {
   }
 
   /* ---------------------------------------------------------------
-     Clinician speaks → patient sees it signed
+     Staff speaks → patient sees it signed
      --------------------------------------------------------------- */
 
   async function sign(text) {
@@ -301,7 +299,7 @@ export function createLiveSession({ provider, config, onChange = () => {} }) {
       }
       set({
         signing: { videoUrl: out.videoUrl, durationMs: out.durationMs, source: out.source, pending: false },
-        note: out.source === "mock" ? "Scripted still — no avatar engine configured." : "ASL segment ready. Tap Repeat to replay it.",
+        note: "ASL segment ready. Tap Repeat to replay it.",
       });
       return out;
     } catch (err) {
@@ -371,8 +369,8 @@ export function createLiveSession({ provider, config, onChange = () => {} }) {
 function humanError(err) {
   const msg = String(err?.message || err || "");
 
-  if (/signa/i.test(msg) && /401|403|unauthor|invalid.?key/i.test(msg)) {
-    return "Signa rejected its server-side key. Check SIGNA_KEY in the server environment; never add it to browser code.";
+  if (/sign-?speak/i.test(msg) && /401|403|unauthor|invalid.?key/i.test(msg)) {
+    return "Sign-Speak rejected its server-side key. Check SIGNSPEAK_KEY in the Netlify environment; never add it to browser code.";
   }
   if (/401|403|unauthor|invalid.?key/i.test(msg)) {
     return "The engine rejected the key. For direct Sign-Speak mode, check that it is a PUBLIC key and active.";

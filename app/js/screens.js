@@ -1,13 +1,12 @@
 // The four screens, as markup. Shared by the board and the interactive app.
 //
 //   01 Home       entry point — hero, one action, recent history
-//   02 Sign       the two-way screen: patient signs ⇄ clinician speaks
+//   02 Sign       the two-way screen: patient signs ⇄ staff speaks
 //   03 History    past encounters
 //   04 Settings   language, capture, accessibility, data
 //
 // Design language (Syncopate, bone/ink/blue, hairline rules) is the website's.
 
-import { mediaMarkup } from "./media.js";
 
 const escapeHtml = (value) => String(value ?? "")
   .replaceAll("&", "&amp;")
@@ -61,7 +60,7 @@ function engineCapability(live, direction) {
   if (explicit) return explicit;
   if (!live) return { live: false, vendor: null, provider: "none" };
   return {
-    live: !live.isMock,
+    live: false,
     vendor: live.vendor || live.providerName || null,
     provider: live.providerName || "unknown",
   };
@@ -95,14 +94,14 @@ const tabbar = (active) => {
 export const renderHome = (state = {}) => {
   const recognition = engineCapability(state.live, "signToText");
   const output = engineCapability(state.live, "textToSign");
-  let statusText = "No translation engines are configured; the two-way workflow is shown with scripted demo content.";
+  let statusText = "Sign-Speak is not connected on this deployment, so neither direction can translate yet.";
 
   if (recognition.live && output.live) {
-    statusText = `${recognition.vendor || "A recognition engine"} is configured for patient ASL → English, and ${output.vendor || "an output engine"} for clinician English → ASL. This is still a prototype.`;
+    statusText = "Sign-Speak IRIS 5 reads what patients sign, and Sign-Speak signs staff replies. This is still a prototype.";
   } else if (output.live) {
-    statusText = `${output.vendor || "Signa AI"} can sign clinician English in ASL. Patient ASL → English remains a scripted demo until a recognition engine is configured.`;
+    statusText = "Staff replies can be signed in ASL. Patient signing cannot be read until Sign-Speak is connected.";
   } else if (recognition.live) {
-    statusText = `${recognition.vendor || "A recognition engine"} can read patient ASL. Signed output is not configured in this build.`;
+    statusText = "Patient signing can be read. Staff replies are not signed in this build.";
   }
 
   return `
@@ -110,47 +109,26 @@ export const renderHome = (state = {}) => {
 
   <div class="appbar">
     <img src="assets/unmute-logo-trimmed.png" alt="Unmute" class="wordmark">
-    <span class="appbar-note"><b>Hallway 4</b>St. Mary's</span>
+    <span class="appbar-note"><b>Two-way</b>Patient ⇄ staff</span>
   </div>
 
   <div class="home-body">
     <div class="hero">
-      <div class="kicker">ASL pilot · English ⇄ ASL</div>
+      <div class="kicker">ASL ⇄ English</div>
       <h1 class="hero-title">The conversation, both ways.</h1>
       <p class="hero-sub">${statusText}</p>
-      <div class="hero-people">
-        <span class="pip pip--a"></span>
-        <span class="pip pip--b"></span>
-        <span class="pip pip--c">+9</span>
-      </div>
     </div>
 
     <button class="cta" data-go="sign">
       ${ICONS.speech}
-      Speak to patient
+      Start a conversation
     </button>
 
     <div class="section-head">
       <span class="kicker">Recent</span>
-      <span class="section-link">See all</span>
     </div>
 
-    <div class="recent">
-      <span class="thumb thumb--a"></span>
-      <span class="recent-text">
-        <span class="recent-title">Chest pain, two days</span>
-        <span class="recent-meta">Sample signed reply</span>
-      </span>
-      <span class="recent-tag">Sample</span>
-    </div>
-
-    <div class="recent">
-      <span class="thumb thumb--b"></span>
-      <span class="recent-text">
-        <span class="recent-title">Allergies</span>
-        <span class="recent-meta">198 phrases in library</span>
-      </span>
-    </div>
+    <p class="recent-empty">No conversations yet.</p>
   </div>
 
   ${tabbar("home")}
@@ -163,8 +141,8 @@ export const renderHome = (state = {}) => {
    Two modes, one screen.
 
    sign  — the patient is on camera; the caption is what they signed.
-   speak — the patient is NOT shown. The translator signs the clinician's
-           sentence, and the caption is the clinician's transcript.
+   speak — the patient is NOT shown. The translator signs the staff's
+           sentence, and the caption is the staff's transcript.
            A repeat control sits at the top of the sheet.
    ------------------------------------------------------------ */
 
@@ -192,7 +170,7 @@ function standByMarkup(phase, live, ready) {
   } else if (phase === "blocked") {
     icon = ICONS.lock;
     title = "Capture declined";
-    body = "No recording without consent. The demo poses are still here.";
+    body = "No recording without consent. Tap the hand to ask again.";
   } else if (phase === "error") {
     icon = ICONS.lock;
     title = "Camera unavailable";
@@ -211,24 +189,23 @@ function standByMarkup(phase, live, ready) {
 }
 
 /**
- * Keep an explicit mount point for Signa's animated idle-avatar API. The
- * current provider only implements text → .sgn → MP4; do not fake the missing
- * idle session with a still or an unrelated scripted signer.
+ * The output panel for staff replies. It shows a status until a signed video
+ * arrives. There are no stills and no placeholder signers.
  */
 function signOutputStandbyMarkup(capability, live) {
   const liveOutput = Boolean(capability?.live);
   const providerName = capability?.vendor || (
-    capability?.provider && !["mock", "unknown", "none"].includes(capability.provider)
+    capability?.provider && !["unknown", "none"].includes(capability.provider)
       ? capability.provider
       : ""
   );
-  const name = providerName || "Signa AI";
+  const name = providerName || "Sign-Speak";
   const pending = Boolean(live?.signing?.pending);
   const error = liveOutput ? String(live?.error || "") : "";
 
   let status = "unavailable";
-  let title = "Signa idle avatar not connected";
-  let body = "No static avatar is shown. The animated idle-avatar API still needs to be connected.";
+  let title = "Sign-Speak output not connected";
+  let body = "No signing video yet. Staff replies are signed when a Sign-Speak key is configured.";
 
   if (pending) {
     status = "pending";
@@ -237,20 +214,20 @@ function signOutputStandbyMarkup(capability, live) {
   } else if (error) {
     status = "error";
     title = "ASL output needs attention";
-    body = "Check the output status below. No placeholder image is used.";
+    body = "Check the note below.";
   } else if (liveOutput) {
     status = "ready";
     title = "Ready for a phrase";
-    body = `${name} text-to-sign output is configured; the idle-avatar API is not wired yet.`;
+    body = `${name} will sign staff replies in ASL.`;
   }
 
   return `
     <div class="sign-output" data-avatar-status="${status}" role="status" aria-live="polite">
       <div class="sign-output-content">
-        <div class="sign-output-avatar-mount" data-signa-avatar-mount>
+        <div class="sign-output-avatar-mount" data-sign-output-mount>
           <span class="sign-output-mark" aria-hidden="true">${ICONS.hand}</span>
         </div>
-        <p class="sign-output-vendor">Signa AI</p>
+        <p class="sign-output-vendor">Sign-Speak</p>
         <p class="sign-output-title">${escapeHtml(title)}</p>
         <p class="sign-output-body">${escapeHtml(body)}</p>
       </div>
@@ -259,7 +236,6 @@ function signOutputStandbyMarkup(capability, live) {
 
 export const renderSign = (state = {}) => {
   const mode = state.mode || "sign";
-  const entry = state.entry || {};
   const speaking = mode === "speak";
   const live = state.live || null;
   const recognitionCapability = engineCapability(live, "signToText");
@@ -283,19 +259,12 @@ export const renderSign = (state = {}) => {
     live.consent === "granted" &&
     ["ready", "recording", "sending", "confirm", "spoken"].includes(phase);
 
-  // Scripted poses are only the patient-side fallback when capture was
-  // declined or a live session could not be built. The clinician Speak side
-  // never uses canned patient/translator imagery.
-  const scriptedPatientFallback = !speaking && (
-    live?.consent === "declined" || Boolean(state.bootFailed)
-  );
-
   const signed = speaking && state.lastSignedChunk?.videoUrl
     ? { videoUrl: state.lastSignedChunk.videoUrl, pending: Boolean(live?.signing?.pending) }
     : null;
 
   const kicker = speaking
-    ? `Clinician <b>speaking</b>`
+    ? `Staff <b>speaking</b>`
     : consenting
     ? `Before we capture`
     : confirming
@@ -312,11 +281,16 @@ export const renderSign = (state = {}) => {
     ? live?.transcript || ""
     : speaking
     ? state.caption || ""
-    : state.caption || entry.text || "";
+    : state.caption || "";
   const safeCaption = escapeHtml(caption);
 
+  // Sign-Speak does not always return a score. Say so, rather than show 0%.
   const confidence =
-    confirming && live ? Math.round((live.confidence || 0) * 100) : state.confidence || 98;
+    confirming && live
+      ? typeof live.confidence === "number"
+        ? `${Math.round(live.confidence * 100)}%`
+        : "Not scored"
+      : "";
 
   const stageMarkup = signed?.videoUrl
     ? `<video class="stage-media" src="${signed.videoUrl}" autoplay muted loop playsinline data-sign-video></video>`
@@ -324,18 +298,16 @@ export const renderSign = (state = {}) => {
     ? `<video class="stage-media stage-media--cam" data-cam autoplay muted playsinline></video>`
     : speaking
     ? signOutputStandbyMarkup(outputCapability, live)
-    : scriptedPatientFallback
-    ? mediaMarkup(entry.media || "media/patient-01.jpg", entry.text || "", state.poster || "")
     : standByMarkup(phase, live, state.ready);
 
   const isLive = Boolean(activeCapability.live);
-  const chip = isLive ? "Live" : "Demo";
+  const chip = isLive ? "Live" : "Not connected";
   const activeVendor = activeCapability.vendor || activeCapability.provider;
   const chipTitle = isLive
     ? `${activeVendor || "Translation"} · ${speaking ? "English to ASL output" : "ASL recognition"}`
     : speaking
-    ? "Scripted — no sign-output engine configured"
-    : "Scripted — no sign-recognition engine configured";
+    ? "Sign-Speak is not connected — no signing output"
+    : "Sign-Speak is not connected — no recognition";
 
   const note = escapeHtml(live?.error || state.note || live?.note || "");
   const safeChipTitle = escapeHtml(chipTitle);
@@ -353,10 +325,10 @@ export const renderSign = (state = {}) => {
   ${speaking || consenting || confirming ? "" : `
   <div class="track" aria-hidden="true">
     <i></i><i></i><i></i><i></i>
-    <span class="track-chip">${confidence}%</span>
+    ${confidence ? `<span class="track-chip">${confidence}</span>` : ""}
   </div>`}
 
-  <span class="demo-chip${isLive ? " is-live" : ""}" title="${safeChipTitle}">${chip}</span>
+  <span class="status-chip${isLive ? " is-live" : ""}" title="${safeChipTitle}">${chip}</span>
 
   <div class="sheet">
     <div class="sheet-head">
@@ -371,13 +343,11 @@ export const renderSign = (state = {}) => {
     ${consenting ? `
     <div class="consent" data-consent>
       <p class="consent-body">
-        The patient is filmed so an engine can attempt to read their signs.
+        The patient is filmed so Sign-Speak can read their signs.
         ${recognitionCapability.live
           ? `That video is sent to <b>${recognitionCapability.vendor || "the sign-recognition provider"}</b>
              for recognition. This app does not store it.`
-          : `No sign-recognition engine is configured, so the clip stays on this
-             device and is never uploaded. The response is <b>scripted for the demo</b> —
-             the filming is real, the reading is not.`}
+          : `Sign-Speak is not connected, so this clip is not sent anywhere.`}
       </p>
       <div class="consent-actions">
         <button class="btn-quiet" data-consent-no>Not now</button>
@@ -389,7 +359,7 @@ export const renderSign = (state = {}) => {
     <div class="confirm" data-confirm>
       <p class="caption" data-caption>${safeCaption}</p>
       <p class="confirm-meta">
-        <span class="conf-pill${live?.uncertain ? " is-low" : ""}">${confidence}% match</span>
+        <span class="conf-pill${live?.uncertain ? " is-low" : ""}">${confidence}${confidence.endsWith("%") ? " match" : ""}</span>
         <span>${live?.uncertain ? "Low confidence — check with the patient." : "Read from signing."}</span>
       </p>
       <div class="confirm-actions">
@@ -422,38 +392,18 @@ export const renderSign = (state = {}) => {
    03 — HISTORY
    ------------------------------------------------------------ */
 
-const ENCOUNTERS = [
-  {
-    group: "Today",
-    rows: [
-      ["Chest pain, two days", "09:38", "4 min", "Live"],
-      ["Allergies — penicillin", "09:12", "1 min", ""],
-      ["Discharge instructions", "08:54", "6 min", ""],
-    ],
-  },
-  {
-    group: "Yesterday",
-    rows: [
-      ["Where does it hurt?", "17:20", "3 min", ""],
-      ["Medication review", "14:05", "5 min", ""],
-      ["Consent for procedure", "11:47", "8 min", "Flagged"],
-    ],
-  },
-  {
-    group: "Earlier this week",
-    rows: [["Follow-up: dizziness", "Mon 16:30", "4 min", ""]],
-  },
-];
+const ENCOUNTERS = [];
 
 export const renderHistory = () => `
 <div class="screen">
 
   <div class="page-head">
     <h1 class="page-title">History</h1>
-    <p class="page-sub">Every conversation is kept on device. Nothing leaves without consent.</p>
+    <p class="page-sub">Conversations are not saved in this build yet.</p>
   </div>
 
   <div class="list">
+    ${ENCOUNTERS.length ? "" : '<p class="recent-empty">No conversations yet.</p>'}
     ${ENCOUNTERS.map(
       (g) => `
       <div class="list-group">${g.group}</div>
@@ -487,7 +437,7 @@ export const renderSettings = () => `
 
   <div class="page-head">
     <h1 class="page-title">Settings</h1>
-    <p class="page-sub">St. Mary's · Hallway 4</p>
+    <p class="page-sub">Language, capture and privacy</p>
   </div>
 
   <div class="settings">
@@ -514,7 +464,7 @@ export const renderSettings = () => `
       <div class="item">
         <span class="item-main">
           <span class="item-title">Speak the reply aloud</span>
-          <span class="item-note">Patient's signs are read out for the clinician</span>
+          <span class="item-note">Patient's signs are read out for staff</span>
         </span>
         ${toggle(true)}
       </div>
@@ -543,7 +493,7 @@ export const renderSettings = () => `
       <div class="item">
         <span class="item-main">
           <span class="item-title">Recording consent</span>
-          <span class="item-note">Ask before any capture is stored</span>
+          <span class="item-note">Ask before the camera opens</span>
         </span>
         ${toggle(true)}
       </div>

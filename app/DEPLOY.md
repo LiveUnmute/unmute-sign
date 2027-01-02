@@ -221,7 +221,7 @@ It should return Netlify addresses, not nothing.
 | `/app` | The app, always framed, even on desktop |
 | `/app.html` | Same, the long way round |
 
-Hand testers `app.liveunmute.com` — on their phone they land straight in the
+Share `app.liveunmute.com` — on their phone they land straight in the
 app.
 
 If you want `/` to always be the app, with no board at all, change one line at

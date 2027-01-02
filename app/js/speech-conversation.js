@@ -1,4 +1,4 @@
-// Continuous clinician speech capture with silence-delimited chunks.
+// Continuous staff speech capture with silence-delimited chunks.
 // SpeechRecognition supplies the English transcript; a separate audio meter
 // resets a two-second silence timer even when a browser delays transcript
 // events. This is spoken-language transcription, not ASL recognition.

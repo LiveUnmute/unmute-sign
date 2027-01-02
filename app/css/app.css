@@ -185,8 +185,6 @@ a { color: inherit; }
   margin-left: -7px;
 }
 .hero-people .pip:first-child { margin-left: 0; }
-.hero-people .pip--a { background-image: url("../media/patient-02.jpg"); }
-.hero-people .pip--b { background-image: url("../media/translator-01.jpg"); }
 .hero-people .pip--c {
   background: var(--bone);
   color: var(--ink);
@@ -260,8 +258,6 @@ a { color: inherit; }
   background-position: center 28%;
   flex: none;
 }
-.thumb--a { background-image: url("../media/patient-02.jpg"); }
-.thumb--b { background-image: url("../media/patient-03.jpg"); }
 
 .recent-text { flex: 1; min-width: 0; }
 
@@ -419,8 +415,7 @@ a { color: inherit; }
   color: #8C8A84;
 }
 
-/* Keep a clear avatar mount on the Speak stage until the animated Signa idle
-   API is wired. Do not fill it with a static portrait or unrelated mock signer. */
+/* Keep a clear mount on the Speak stage for the signed video. No stills. */
 .sign-output {
   position: absolute;
   inset: 0 0 284px;
@@ -530,7 +525,7 @@ a { color: inherit; }
 .screen--media .home-bar { background: transparent; }
 .screen--media .home-bar span { background: rgba(255, 255, 255, 0.55); }
 
-.demo-chip {
+.status-chip {
   position: absolute;
   top: 18px; right: 18px;
   top: calc(18px + env(safe-area-inset-top, 0px));
@@ -623,7 +618,7 @@ a { color: inherit; }
 
 .sheet-kicker b { color: #6FA8FF; }
 
-/* Repeat — top of the clinician sheet. Replays the same translation. */
+/* Repeat — top of the staff sheet. Replays the same translation. */
 .repeat {
   display: inline-flex;
   align-items: center;
@@ -1013,7 +1008,7 @@ body {
   /* room for the tracking frame to sit in the upper third */
   .track { width: clamp(118px, 13vw, 168px); height: clamp(118px, 13vw, 168px); top: 27%; }
 
-  .demo-chip { top: 20px; right: clamp(20px, 5vw, 40px); }
+  .status-chip { top: 20px; right: clamp(20px, 5vw, 40px); }
 }
 
 /* Keep the media from becoming a tiny band on very wide, short windows. */
@@ -1061,7 +1056,7 @@ body {
   50%      { opacity: 1; }
 }
 
-.demo-chip.is-live {
+.status-chip.is-live {
   color: #fff;
   background: var(--blue);
   border-color: transparent;

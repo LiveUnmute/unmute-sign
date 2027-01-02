@@ -4,15 +4,14 @@
 // The incoming and outgoing directions may use different providers; the app
 // renders each capability with its own status rather than conflating them.
 //
-// That is the whole point: when the Talksign key arrives, `talksign.js` starts
-// returning real results and nothing else in the codebase changes.
+// Sign-Speak implements this contract in both directions.
 
 /**
  * @typedef {Object} Translation
  * @property {string} text        What was said, in English.
  * @property {number} confidence  0–1. The UI must show this rather than hide it.
- * @property {string} source      Provider identifier, e.g. "signspeak", "signa", "mock" or "error"
- * @property {boolean} uncertain  True when the provider is guessing. A clinical
+ * @property {string} source      Provider identifier, e.g. "signspeak" or "error"
+ * @property {boolean} uncertain  True when the provider is guessing. A
  *                                tool that hides this is worse than one that
  *                                admits it.
  */
@@ -30,9 +29,9 @@
  *   hints?: string[],
  *   timeoutMs?: number
  * }) => Promise<Translation>} signToText
- *   Sign language → English. `hints` is the clinical phrase list; passing it
- *   lets a provider bias its decoder toward words that matter on a ward
- *   ("allergic", "chest", "dose") instead of toward general conversation.
+ *   Sign language → English. `hints` is an optional phrase list; passing it
+ *   lets a provider bias its decoder toward words the conversation expects,
+ *   instead of toward general conversation.
  *
  * @property {(opts: {
  *   text: string,
@@ -42,7 +41,7 @@
  *   file, a stream, or a WebGL canvas source.
  *
  * @property {() => Promise<boolean>} healthy
- *   Cheap check used before a clinician starts a conversation, so a dead key
+ *   Cheap check used before a staff member starts a conversation, so a dead key
  *   is discovered at sign-in rather than mid-sentence with a patient present.
  */
 
