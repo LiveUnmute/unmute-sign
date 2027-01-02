@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Unmute: reception communication</title>
+  <meta name="description" content="Two-way sign-language communication for reception. The signer signs, staff reply, both are understood.">
+  <meta name="theme-color" content="#E3E1DC">
+  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/hack.css">
+</head>
+<body>
+  <div class="screen screen--page">
+
+    <header class="appbar">
+      <a href="/"><img class="wordmark" src="/assets/unmute-logo-trimmed.png" alt="Unmute"></a>
+      <div class="appbar-note"><b>Reception</b><span data-mode-short></span></div>
+    </header>
+
+    <main class="page">
+      <section class="intro">
+        <p class="kicker">Reception · Communication access</p>
+        <h1 class="hero-title page-title-lg">The conversation, both ways.</h1>
+        <p class="lede">The signer signs. Staff reply. Both sides see the same words, and staff replies come back as a signing video.</p>
+        <div class="mode-line"><span class="mode-dot" data-mode-dot></span><span data-mode></span></div>
+        <p class="notice-band" data-notice></p>
+      </section>
+
+      <section class="block">
+        <p class="kicker">How it works</p>
+        <ol class="steps">
+          <li><span><strong>Staff</strong> start a session. A code appears.</span></li>
+          <li><span><strong>Signer</strong> opens Sign and types the code.</span></li>
+          <li><span>Each side sends short messages. Staff replies come back as a signing video.</span></li>
+        </ol>
+      </section>
+
+      <section class="block actions">
+        <a class="cta" href="/patient.html">Sign</a>
+        <a class="pill-quiet" href="/staff.html">Staff</a>
+      </section>
+    </main>
+
+    <div data-tabbar></div>
+    <div class="home-bar"><span></span></div>
+  </div>
+
+  <script type="module">
+    import { loadConfig, mountTabbar } from "/common.js";
+    loadConfig();
+    mountTabbar("home");
+  </script>
+</body>
+</html>

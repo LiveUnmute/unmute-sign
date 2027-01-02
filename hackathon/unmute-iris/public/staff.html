@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Unmute: staff</title>
+  <meta name="theme-color" content="#0C0C0C">
+  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/hack.css">
+</head>
+<body>
+  <div class="screen screen--media staff-screen">
+
+    <header class="staff-top">
+      <div class="staff-top-row">
+        <div>
+          <p class="sheet-kicker">Staff · <b>Reception</b></p>
+          <p class="staff-code" id="code" aria-label="Session code">No session</p>
+        </div>
+        <button id="start" class="btn-solid">Start a session</button>
+      </div>
+      <p class="staff-help" id="session-help">Start a session, then give the code to the signer. It ends after two hours without activity.</p>
+      <p class="staff-mode" data-mode></p>
+    </header>
+
+    <section class="staff-log" aria-label="Conversation">
+      <ul id="messages" class="msgs" aria-live="polite"></ul>
+      <p class="empty" id="messages-empty">Messages from the signer will appear here.</p>
+    </section>
+
+    <div class="sheet staff-sheet">
+      <div id="presets" class="presets"></div>
+      <label class="staff-label" for="reply">Or type a short reply (under 160 characters)</label>
+      <textarea id="reply" rows="2" maxlength="160"></textarea>
+      <div class="staff-send-row">
+        <button id="send-reply" class="btn-solid" disabled>Send reply</button>
+        <p id="reply-status" class="caption-note" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div data-tabbar></div>
+    <div class="home-bar is-on-dark"><span></span></div>
+  </div>
+
+  <script type="module" src="/staff.js"></script>
+</body>
+</html>
